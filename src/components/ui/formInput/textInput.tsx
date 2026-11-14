@@ -19,14 +19,14 @@ export default function TextInput(props: PropsInterface) {
         <div className="flex flex-col">
             <label htmlFor={name} className="text-xl font-semibold text-black text-center mb-1">{label}</label>
             <input 
-            type={type}
-            id={name}
-            name={name}
-            onChange={onChange}
-            onBlur={onBlur}
-            value={value}
-            step={step}
-            className="rounded-xl p-2 text-black text-center border-2"
+                type={type}
+                id={name}
+                name={name}
+                onChange={onChange}
+                onBlur={onBlur}
+                value={value}
+                step={step}
+                className="rounded-xl p-2 text-black text-center border-2"
             />
             {error && (
                 <Typography variant="small" color="pink" className="flex items-center gap-1">

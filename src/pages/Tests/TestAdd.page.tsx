@@ -23,7 +23,7 @@ export default function TestAddPage() {
                         description: "",
                         scale: 20,
                         trimester: user?.current_trimester ?? TrimesterEnum.TR1,
-                        schoolClassId: schoolClasses[0].id,
+                        schoolClassIds: [],
                     }}
                     schoolClasses={schoolClasses}
             />

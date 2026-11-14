@@ -1,4 +1,4 @@
-import { Card } from "@material-tailwind/react";
+import { Card, List } from "@material-tailwind/react";
 import BackButton from "../ui/backButton";
 import DefaultButton from "../ui/defaultButton";
 import TextInput from "../ui/formInput/textInput";
@@ -8,7 +8,6 @@ import SelectInput from "../ui/formInput/selectInput";
 import TestInterface, { TrimesterEnum } from "../../interfaces/test.interface";
 import SelectEnumInput from "../ui/formInput/selectEnumInput";
 import useSkillsQuery from "../../hooks/skill/useSkillsQuery";
-import SelectSkills from "../ui/formInput/selectSkills";
 import DeleteButton from "../ui/defaultIconButton";
 import { showWarningAlert } from "../../utils/alerts/warningAlert";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
@@ -16,6 +15,8 @@ import { useNavigate } from "react-router-dom";
 import { deleteTest } from "../../api/tests";
 import useTestTags from "../../hooks/test/useTestTagsQuery";
 import SelectTagInput from "../ui/formInput/selectTagInput";
+import CheckBoxListItem from "../ui/formInput/checkboxListItem";
+import TextAreaInput from "../ui/formInput/textAreaInput";
 
 
 export default function TestForm({ initialValues, editTestId, schoolClasses }: TestFormProps) {
@@ -47,6 +48,9 @@ export default function TestForm({ initialValues, editTestId, schoolClasses }: T
     
     const {testTags} = useTestTags();
 
+                                        console.log("🚀 ~ TestForm ~ skills:", skills)
+                                        console.log("🚀 ~ TestForm ~ skills:", skills)
+                                        console.log("🚀 ~ TestForm ~ skills:", skills)
     return(
         <form onSubmit={formik.handleSubmit}>
             <Wrapper extraClass="flex flex-col gap-3">
@@ -70,15 +74,16 @@ export default function TestForm({ initialValues, editTestId, schoolClasses }: T
                             error={formik.touched.name && formik.errors.name}
                         />
 
-                        <TextInput
+                        <TextAreaInput
                             label="Description de l'évaluation"
                             name="description"
                             value={formik.values.description}
                             onChange={formik.handleChange}
-                            onBlur={formik.handleBlur}
                             error={formik.touched.description && formik.errors.description}
+                            rows={2}
                         />
-                        <div className="flex flex-col lg:grid grid-cols-3 gap-5">
+
+                        <div className="flex flex-col md:grid grid-cols-3 gap-5">
                             <TextInput
                                 label="Date de l'évaluation"
                                 name="date"
@@ -98,10 +103,10 @@ export default function TestForm({ initialValues, editTestId, schoolClasses }: T
                                 error={formik.touched.trimester && formik.errors.trimester}
                             />
                         
-                            {schoolClasses && (
+                            {schoolClasses && editTestId !== undefined && (
                                 <SelectInput
                                     label="Classe"
-                                    disabled={editTestId !== undefined}
+                                    disabled
                                     value={formik.values.schoolClassId ?? schoolClasses[0].id}
                                     name="schoolClassId"
                                     options={schoolClasses.filter((schoolClass) => schoolClass.isArchived === false).map((schoolClass) => ({id: schoolClass.id, label: schoolClass.name}))}
@@ -109,7 +114,44 @@ export default function TestForm({ initialValues, editTestId, schoolClasses }: T
                                     error={formik.touched.schoolClassId && formik.errors.schoolClassId}
                                 />
                             )}
-
+                        </div>
+                        {schoolClasses && !editTestId && (
+                            <fieldset>
+                                <legend className="w-full text-xl font-semibold text-black text-center">Classes</legend>
+                                <div className=" bg-white rounded-xl p-3">
+                                    <List className="flex md:flex-row">
+                                        {schoolClasses
+                                            .filter((schoolClass) => !schoolClass.isArchived)
+                                            .map((schoolClass) => (
+                                                <CheckBoxListItem
+                                                    key={schoolClass.id}
+                                                    id={`create-test-class-${schoolClass.id}`}
+                                                    label={schoolClass.name}
+                                                    checked={formik.values.schoolClassIds?.includes(schoolClass.id) ?? false}
+                                                    onClick={() => {
+                                                        const selectedClassIds = formik.values.schoolClassIds ?? [];
+                                                        void formik.setFieldValue(
+                                                            "schoolClassIds",
+                                                            selectedClassIds.includes(schoolClass.id)
+                                                                ? selectedClassIds.filter((id) => id !== schoolClass.id)
+                                                                : [...selectedClassIds, schoolClass.id],
+                                                        );
+                                                        void formik.setFieldTouched("schoolClassIds", true, false);
+                                                    }}
+                                                />
+                                            ))}
+                                    </List>
+                                    {formik.touched.schoolClassIds &&
+                                        typeof formik.errors.schoolClassIds === "string" && (
+                                            <p className="mt-2 text-sm text-red-600">
+                                                {formik.errors.schoolClassIds}
+                                            </p>
+                                        )}
+                                </div>
+                            </fieldset>
+                        )}
+                        <div className="flex flex-col md:grid grid-cols-3 gap-5">
+                                
                             <TextInput
                                 label="Note sur"
                                 name="scale"
@@ -134,25 +176,56 @@ export default function TestForm({ initialValues, editTestId, schoolClasses }: T
                             {testTags && testTags?.length > 0 && (
                              <SelectTagInput
                                 label="Tag"
-                                value={formik.values.testTagId ?? testTags[0].id}
+                                value={formik.values.testTagId}
                                 name="tagId"
                                 tags={testTags}
-                                onChange={(e) => formik.setFieldValue("testTagId", Number(e.target.value))}     
-                                error={formik.touched.schoolClassId && formik.errors.schoolClassId}
+                                onChange={(e) => formik.setFieldValue(
+                                    "testTagId",
+                                    e.target.value === null ? null : Number(e.target.value),
+                                )}
+                                error={formik.touched.testTagId && formik.errors.testTagId}
                             />
                             )}
 
                         </div>
                         {skillsLoading && <p>Chargement des compétences en cours.</p>}
-                        {skillsError && <p>Impossible de charger les compétences. Veuillez réactualiser</p>}
+                        {skillsError && <p className="text-red-600">Impossible de charger les compétences. Veuillez réactualiser</p>}
                         {skills && (
-                            <SelectSkills 
-                                skills={skills}
-                                label="Sélectionnez les compétences"
-                                name="skills" 
-                                selectedSkills={selectedSkills}
-                                setSelectedSkills={setSelectedSkills}
-                            />
+                            <fieldset>
+                                <legend className="w-full text-xl font-semibold text-black text-center mb-1">Compétences</legend>
+                                <div className=" bg-white rounded-xl p-3">
+                                    <List className="flex md:flex-row">
+                                        {skills.map((skill) => (
+                                            <CheckBoxListItem
+                                                key={skill.id}
+                                                id={`skill-${skill.id}`}
+                                                label={skill.name}
+                                                checked={selectedSkills.some((selectedSkill) => selectedSkill.id === skill.id)}
+                                                onClick={() => {
+                                                    setSelectedSkills((currentSkills) =>
+                                                        currentSkills.some((selectedSkill) => selectedSkill.id === skill.id)
+                                                            ? currentSkills.filter((selectedSkill) => selectedSkill.id !== skill.id)
+                                                            : [
+                                                                ...currentSkills,
+                                                                {
+                                                                    id: skill.id,
+                                                                    name: skill.name,
+                                                                    abbreviation: skill.abbreviation,
+                                                                },
+                                                            ],
+                                                    );
+                                                }}
+                                            />
+                                        ))}
+                                    </List>
+                                    {formik.touched.schoolClassIds &&
+                                        typeof formik.errors.schoolClassIds === "string" && (
+                                            <p className="mt-2 text-sm text-red-600">
+                                                {formik.errors.schoolClassIds}
+                                            </p>
+                                        )}
+                                </div>
+                            </fieldset>
                         )}
                         
                     </div>

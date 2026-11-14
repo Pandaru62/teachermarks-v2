@@ -18,10 +18,11 @@ export interface TestFormProps {
     trimester: TrimesterEnum;
     schoolClass?: SchoolClassInterface;
     schoolClassId?: number;
+    schoolClassIds?: number[];
     scale: number;
     coefficient: number;
     skills?: Pick<SkillInterface, "id" | "name" | "abbreviation">[],
-    testTagId?: number
+    testTagId?: number | null
   };
   editTestId?: number;
   schoolClasses? : SchoolClassWithCountInterface[]
@@ -41,13 +42,19 @@ export const useTestForm = (props : TestFormProps) => {
       description: Yup.string(),
       date: Yup.string().required("Veuillez saisir une date"),
       trimester: Yup.mixed<TrimesterEnum>().oneOf(Object.values(TrimesterEnum)),
-      schoolClassId: Yup.number().required("Veuillez indiquer une classe"),
+      ...(!editTestId &&
+        {
+          schoolClassIds: Yup.array()
+            .of(Yup.number().integer().required())
+            .min(1, "Veuillez sélectionner au moins une classe")
+            .required("Veuillez sélectionner au moins une classe"),
+        }),
       scale: Yup.number().positive().required("Veuillez indiquer la note maximale possible"),
       coefficient: Yup.number().positive().required("Veuillez indiquer un coefficient"),
-      testTagId: Yup.number(),
+      testTagId: Yup.number().nullable(),
     }),
     onSubmit: async (values) => {
-      if(editTestId) {
+      if(editTestId !== undefined) {
         if(initialValues.skills !== selectedSkills) {
           Swal.fire({
             title: "Voulez-vous modifier les compétences associées à cette évaluation ? Si vous supprimez des compétences, les notes associées seront également supprimées.",
@@ -97,16 +104,22 @@ export const useTestForm = (props : TestFormProps) => {
         
       } else {
         const formatDate = new Date(values.date).toISOString();
-        const newTest = await createTest(
+        const newTests = await createTest(
           {
-            ...values, schoolClassId: values.schoolClassId ?? 0, date: formatDate, skills: selectedSkills
+            name: values.name,
+            description: values.description,
+            schoolClassIds: values.schoolClassIds ?? [],
+            date: formatDate,
+            trimester: values.trimester,
+            scale: values.scale,
+            coefficient: Number(values.coefficient),
+            skills: selectedSkills,
+            testTagId: values.testTagId,
           });
-        if (newTest) {
+        if (newTests.length > 0) {
 
           queryClient.setQueryData(['tests'], (oldTests : TestInterface[]) =>
-            oldTests ? [...oldTests, newTest] : [newTest]);
-
-          queryClient.setQueryData(['test', newTest.id], newTest);
+            oldTests ? [...oldTests, ...newTests] : newTests);
 
           showToast("Evaluation créée avec succès !", "success");
           void navigate("/tests");

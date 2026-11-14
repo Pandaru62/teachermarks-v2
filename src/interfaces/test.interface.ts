@@ -12,7 +12,7 @@ export default interface TestInterface {
     trimester: TrimesterEnum,
     scale: number,
     coefficient: number,
-    testTagId?: number,
+    testTagId?: number | null,
     schoolclass?: {
       name: string,
       count: number,
@@ -35,6 +35,8 @@ export type testtag = {
   color: string
 };
 
-export type CreateTestInterface = Pick<TestInterface, "name" | "description" | "date" | "trimester" | "scale" | "coefficient" | "schoolClassId" | "skills" | "testTagId">;
+export type CreateTestInterface = Pick<TestInterface, "name" | "description" | "date" | "trimester" | "scale" | "coefficient" | "skills" | "testTagId"> & {
+  schoolClassIds: number[];
+};
 
 export type EditTestInterface = Pick<TestInterface, "name" | "description" | "date" | "trimester" | "scale" | "coefficient" | "schoolClassId" | "skills" | "testTagId">;

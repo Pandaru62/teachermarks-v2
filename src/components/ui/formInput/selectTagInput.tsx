@@ -6,7 +6,7 @@ import { getTextColor } from "../../../utils/getTextColor.function";
 interface PropsInterface {
     label: string,
     tags: testtag[],
-    value: number,
+    value: number | null | undefined,
     name: string,
     onChange?: (e: React.ChangeEvent<any>) => void,
     error? : any,
@@ -16,7 +16,10 @@ interface PropsInterface {
 export default function SelectTagInput(props: PropsInterface) {
 
     const {label, value, name, onChange, error, disabled = false, tags} = props;
-    const selectedTag = tags.find(t => t.id === Number(value));
+    const selectedTag =
+        value === null || value === undefined
+            ? undefined
+            : tags.find(t => t.id === Number(value));
     const [open, setOpen] = useState(false);
     const [highlighted, setHighlighted] = useState<number>(-1);
     const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -40,7 +43,7 @@ export default function SelectTagInput(props: PropsInterface) {
         }
     }, [open, highlighted]);
 
-    const handleSelect = (selectedId: number) => {
+    const handleSelect = (selectedId: number | null) => {
         setOpen(false);
         // create a synthetic event similar to native select change
         const fakeEvent = { target: { name, value: selectedId } } as unknown as React.ChangeEvent<any>;
@@ -71,7 +74,7 @@ export default function SelectTagInput(props: PropsInterface) {
                         if (e.key === 'ArrowUp') {
                             e.preventDefault();
                             setOpen(true);
-                            setHighlighted(tags.length - 1);
+                            setHighlighted(tags.length);
                         }
                     }}
                 >
@@ -83,7 +86,9 @@ export default function SelectTagInput(props: PropsInterface) {
                                 style={{ backgroundColor: selectedTag.color ?? '#e5e7eb', color: getTextColor(selectedTag.color ?? '#ffffff') }}
                             />
                         ) : (
-                            <span className="text-sm text-gray-500">Select a tag</span>
+                            <span className="text-sm text-gray-500">
+                                {value === null ? "Aucun tag" : "Sélectionner un tag"}
+                            </span>
                         )}
                     </div>
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-gray-600" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.293l3.71-4.06a.75.75 0 111.08 1.04l-4.25 4.65a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd"/></svg>
@@ -98,7 +103,7 @@ export default function SelectTagInput(props: PropsInterface) {
                         onKeyDown={(e) => {
                             if (e.key === 'ArrowDown') {
                                 e.preventDefault();
-                                setHighlighted(h => Math.min(h + 1, tags.length - 1));
+                                setHighlighted(h => Math.min(h + 1, tags.length));
                                 return;
                             }
                             if (e.key === 'ArrowUp') {
@@ -108,8 +113,7 @@ export default function SelectTagInput(props: PropsInterface) {
                             }
                             if (e.key === 'Enter' && highlighted >= 0) {
                                 e.preventDefault();
-                                const tag = tags[highlighted];
-                                handleSelect(tag.id);
+                                handleSelect(highlighted === tags.length ? null : tags[highlighted].id);
                                 return;
                             }
                             if (e.key === 'Escape') {
@@ -142,6 +146,18 @@ export default function SelectTagInput(props: PropsInterface) {
                                 </li>
                             );
                         })}
+                        <li
+                            key="no-tag"
+                            role="option"
+                            aria-selected={value === null}
+                            data-highlighted={highlighted === tags.length ? true : undefined}
+                            className={`flex items-center px-3 py-2 cursor-pointer hover:bg-gray-100 ${highlighted === tags.length ? 'bg-gray-100' : ''}`}
+                            onMouseEnter={() => setHighlighted(tags.length)}
+                            onMouseLeave={() => setHighlighted(-1)}
+                            onClick={() => handleSelect(null)}
+                        >
+                            <span className="text-sm">Aucun tag</span>
+                        </li>
                     </ul>
                 )}
             </div>

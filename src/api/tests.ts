@@ -21,8 +21,13 @@ export async function getTestsByClassId(id:number) {
 	return data
 }
 
-export async function createTest(test : CreateTestInterface) {
+export async function createTest(test : CreateTestInterface): Promise<TestInterface[]> {
     const { data } = await apiClient.post('tests', test);
+    return data
+}
+
+export async function duplicateTest(testId : number, classIds : number[]) {
+    const { data } = await apiClient.post('tests/duplicate/' + testId, { classIds });
     return data
 }
 

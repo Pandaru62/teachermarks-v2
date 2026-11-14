@@ -25,7 +25,7 @@ export default function TestEditPage() {
                     trimester: test.trimester,
                     schoolClassId: test.schoolClassId,
                     skills: test.skills,
-                    testTagId: test.testTag?.id
+                    testTagId: test.testTag?.id ?? null
                 }}
                 schoolClasses={schoolClasses}
                 editTestId={testId}
