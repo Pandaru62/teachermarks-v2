@@ -1,308 +1,218 @@
-import { Document, Page, Text, View, StyleSheet } from '@react-pdf/renderer';
-import { Fragment } from 'react';
+import { Document, Page, Text, View, StyleSheet, Svg, Path } from '@react-pdf/renderer';
 import { SkillLevelEnum, StudentTestByStudentInterface } from '../../interfaces/student-test.interface';
 import StudentInterface from '../../interfaces/student.interface';
-import { getAverageSkillById } from '../../utils/calculations/average.function';
+import { getAverageBySkillByTrimester, getAverageSkillById, StudentAverageByTrimesterInterface } from '../../utils/calculations/average.function';
 import ReportInterface from '../../interfaces/report.interface';
 
 interface StudentReportPdfProps {
   tests: StudentTestByStudentInterface[];
   student: StudentInterface;
-  reports : ReportInterface[];
-  uniqueSkills: { id: number; name: string }[];
-  average: number;
+  reports: ReportInterface[];
+  uniqueSkills: { id: number; name: string; abbr: string }[];
+  averages: StudentAverageByTrimesterInterface[];
 }
 
-function getProgressColor(avg: number): string {
-  if (avg > 3.6) return "#558F72";
-  if (avg > 2.9) return "#54C3B2";
-  if (avg > 1.9) return "#FAC215";
-  return "#F46030";
-}
+const TRIMESTERS = ['TR1', 'TR2', 'TR3'] as const;
+const C = {
+  navy: '#24516c', ink: '#243746', muted: '#64748b', line: '#dce3ea',
+  pale: '#f3f6f9', blue: '#e2edf5', green: '#247b56', red: '#bb4538',
+};
 
+function finite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+function valid(value: unknown, max: number): value is number {
+  return finite(value) && value >= 0 && value <= max;
+}
+function format(value: number | undefined, digits = 2) {
+  return value === undefined ? '—' : value.toFixed(digits).replace('.', ',');
+}
 export function getSkillColor(level: SkillLevelEnum): string {
   switch (level) {
-    case SkillLevelEnum.LVL0: return "#000000";
-    case SkillLevelEnum.LVL1: return "#F46030";
-    case SkillLevelEnum.LVL2: return "#FAC215";
-    case SkillLevelEnum.LVL3: return "#54C3B2";
-    case SkillLevelEnum.LVL4: return "#558F72"; 
-    case SkillLevelEnum.NN:
-    default:
-    return "#f0f9ff"; 
+    case SkillLevelEnum.LVL0: return '#000000';
+    case SkillLevelEnum.LVL1: return '#F46030';
+    case SkillLevelEnum.LVL2: return '#FAC215';
+    case SkillLevelEnum.LVL3: return '#54C3B2';
+    case SkillLevelEnum.LVL4: return '#558F72';
+    default: return '#f0f9ff';
   }
 }
+function isAssessed(level: SkillLevelEnum | undefined) {
+  return level === SkillLevelEnum.LVL0 || level === SkillLevelEnum.LVL1 ||
+    level === SkillLevelEnum.LVL2 || level === SkillLevelEnum.LVL3 || level === SkillLevelEnum.LVL4;
+}
+function skillColor(value: number) {
+  return value > 3.6 ? '#558F72' : value > 2.9 ? '#54C3B2' : value > 1.9 ? '#FAC215' : '#F46030';
+}
+const s = StyleSheet.create({
+  page: { padding: 20, paddingBottom: 42, fontFamily: 'Helvetica', fontSize: 9, color: C.ink },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderBottomWidth: 1.5, borderBottomColor: C.navy, paddingBottom: 5, marginBottom: 3 },
+  muted: { color: C.muted, fontSize: 8 },
+  student: { fontSize: 15, fontWeight: 'bold', flex: 1 },
+  section: { fontSize: 10, fontWeight: 'bold', color: C.navy, marginTop: 8, marginBottom: 4 },
+  overview: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  resultsColumn: { flex: 1, minWidth: 0 },
+  skillsColumn: { flex: 2, minWidth: 0 },
+  cards: { flexDirection: 'column', gap: 3 },
+  card: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: C.pale, padding: 4, borderRadius: 4 },
+  cardLabel: { flex: 1 },
+  compactSkillCell: { flex: 1, alignItems: 'center', paddingVertical: 3, paddingHorizontal: 1 },
+  compactSkillHeader: { flex: 1, paddingVertical: 3, paddingHorizontal: 1, fontSize: 8, textAlign: 'center' },
+  annualCard: { backgroundColor: C.blue },
+  label: { fontSize: 8, color: C.muted, marginBottom: 2 },
+  metric: { fontSize: 15, fontWeight: 'bold', color: C.navy },
+  unit: { fontSize: 8, color: C.muted },
+  trend: { flexDirection: 'row', alignItems: 'center', gap: 3, fontSize: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 0.5, borderBottomColor: C.line },
+  cell: { padding: 3, textAlign: 'center', fontSize: 8 },
+  left: { textAlign: 'left' },
+  head: { backgroundColor: C.navy, color: '#ffffff', fontWeight: 'bold' },
+  even: { backgroundColor: C.pale },
+  skillCell: { flex: 1, alignItems: 'center', padding: 3 },
+  inline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 2, marginTop: 4, alignItems: 'center' },
+  comment: { padding: 3, paddingLeft: 8, color: C.muted, fontSize: 8, borderBottomWidth: 0.5, borderBottomColor: C.line },
+  report: { backgroundColor: C.pale, borderLeftWidth: 2, borderLeftColor: C.navy, padding: 5, marginBottom: 3, borderRadius: 3 },
+  reportTitle: { fontSize: 8, fontWeight: 'bold', color: C.navy, marginBottom: 2 },
+  footer: { position: 'absolute', bottom: 18, left: 27, right: 27, borderTopWidth: 0.5, borderTopColor: C.line, paddingTop: 5, flexDirection: 'row', justifyContent: 'space-between', color: C.muted, fontSize: 7 },
+});
 
-export default function StudentReportPdf(props: StudentReportPdfProps) {
-  const { tests, student, uniqueSkills, average, reports } = props;
+// SVG avoids relying on arrow glyphs in the built-in Helvetica font.
+function Trend({ current, previous, showDelta = false }: {
+  current?: number; previous?: number; showDelta?: boolean;
+}) {
+  if (current === undefined || previous === undefined) return null;
+  const delta = Math.round((current - previous) * 100) / 100;
+  const color = delta > 0 ? C.green : delta < 0 ? C.red : C.muted;
+  const path = delta > 0 ? 'M2 9 L9 2 M4 2 H9 V7'
+    : delta < 0 ? 'M2 2 L9 9 M4 9 H9 V4' : 'M2 5 H9';
+  return <View style={s.trend}>
+    <Svg width={10} height={10} viewBox="0 0 11 11">
+      <Path d={path} stroke={color} strokeWidth={1.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+    {showDelta && <Text style={{ color }}>{delta > 0 ? '+' : ''}{format(delta)}</Text>}
+  </View>;
+}
 
-  // Build skill average and level data
-  const skills = uniqueSkills.map(skill => ({
-      id: skill.id,
-      name: skill.name,
-      result: getAverageSkillById(tests, skill.id),
-  }));
-
-  const styles = StyleSheet.create({
-      page: {
-          padding: 20,
-          fontSize: 12,
-      },
-      header: {
-          marginBottom: 10,
-      },
-      headerBoxes: {
-      display: 'flex',
-      flexDirection: 'row',
-      gap: 10
-      },
-      headerBox : {
-        padding: 5,
-        borderStyle: 'solid',
-        borderColor: 'black',
-        borderWidth: 1
-      },
-      simpleBox : {
-        display: 'flex',
-        padding: 5,
-        justifyContent: 'flex-end'
-      },
-      section: {
-          marginBottom: 20,
-      },
-      title: {
-          fontSize: 18,
-          marginBottom: 10,
-          fontWeight: 'bold',
-          textAlign: 'center'
-      },
-      table: {
-          display: 'flex',
-          flexDirection: 'column',
-          borderWidth: 1,
-          borderColor: '#000',
-          borderStyle: 'solid',
-      },
-      tableRow: {
-          flexDirection: 'row',
-          borderBottomWidth: 1,
-          borderBottomColor: '#000',
-          borderBottomStyle: 'solid',
-      },
-      rowEven: {
-        backgroundColor: '#fff',
-      },
-      rowOdd: {
-        backgroundColor: '#C4C4C4',
-      },
-      commentCell: {
-          flex: 1,
-          padding: 4,
-          fontSize: 10,
-          textAlign: 'left',
-          borderRightWidth: 1,
-          borderRightColor: '#000',
-          borderRightStyle: 'solid',
-      },
-      tableHeader: {
-          backgroundColor: '#000',
-          color: '#fff',
-          fontWeight: 'bold',
-      },
-      tableCell: {
-          padding: 4,
-          fontSize: 10,
-          borderRightWidth: 1,
-          borderRightColor: '#000',
-          borderRightStyle: 'solid',
-          textAlign: 'center',
-      },
-      lastCell: {
-          borderRightWidth: 0,
-      },
-      cellTR: { flex: 0.5 },
-      cellName: { flex: 2 },
-      cellNote: { flex: 0.5 },
-      cellSkill: { flex: 1 },
-      skillLevelWrapper: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 4,
-      },
-      skillDot: {
-          width: 6,
-          height: 6,
-          borderRadius: 9999,
-          marginRight: 4,
-      },
-      comment: {
-          marginTop: 10,
-          padding: 5,
-          borderStyle: 'solid',
-          borderColor: 'black',
-          borderWidth: 2
-      }
-      ,
-      // progress bar styles
-      progressContainer: {
-        marginTop: 4,
-        marginBottom: 4,
-      },
-      progressLabels: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginBottom: 2,
-      },
-      progressBarOuter: {
-        height: 8,
-        backgroundColor: '#e6e6e6',
-        borderRadius: 4,
-        overflow: 'hidden',
-      },
-      progressBarInner: {
-        height: 8,
-        backgroundColor: '#54C3B2',
-        borderRadius: 4,
-      }
-      ,
-      // three-column layout for skills
-      skillsThreeColRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginBottom: 4,
-      },
-      skillCol: {
-        width: '32%'
-      }
+export default function StudentReportPdf({ tests, student, uniqueSkills, averages, reports }: StudentReportPdfProps) {
+  const skillByTrimester = getAverageBySkillByTrimester(tests, uniqueSkills);
+  // Presence comes from actual assessments, not from a potentially zero-filled aggregate.
+  const hasMark = (subset: typeof tests) => subset.some(t =>
+    !t.isAbsent && !t.isUnmarked && finite(t.mark) && t.mark >= 0 &&
+    finite(t.test.scale) && t.test.scale > 0);
+  const hasSkill = (subset: typeof tests, id: number) => subset.some(t =>
+    !t.isAbsent && !t.isUnmarked &&
+    t.studenttesthasskill.some(x => x.skill.id === id && isAssessed(x.level)));
+  const marks = TRIMESTERS.map(tr => {
+    const avg = averages.find(a => a.trimester === tr)?.average;
+    return hasMark(tests.filter(t => t.test.trimester === tr)) && valid(avg, 20) ? avg : undefined;
   });
-
-
-
-    return (
+  const annualMark = averages.find(a => a.trimester === 'ANNUAL')?.average;
+  const annual = hasMark(tests) && valid(annualMark, 20) ? annualMark : undefined;
+  const skills = uniqueSkills.map(skill => {
+    const results = TRIMESTERS.map(tr => {
+      const result = skillByTrimester.find(x => x.trimester === tr)?.skills.find(x => x.id === skill.id)?.result;
+      return hasSkill(tests.filter(t => t.test.trimester === tr), skill.id) && valid(result, 4) ? result : undefined;
+    });
+    const avg = getAverageSkillById(tests, skill.id).average;
+    return { ...skill, results, annual: hasSkill(tests, skill.id) && valid(avg, 4) ? avg : undefined };
+  });
+  // Only elapsed trimesters are shown; holes inside the elapsed period remain visible.
+  const active = TRIMESTERS.filter((_, i) => TRIMESTERS.slice(i).some(tr =>
+    tests.some(t => t.test.trimester === tr && (t.isAbsent || t.isUnmarked || hasMark([t]) || skills.some(k => hasSkill([t], k.id)))) ||
+    reports.some(r => r.trimester === tr && !!r.description?.trim())
+  ));
+  const reportList = reports.filter(r => r.description?.trim()).sort((a, b) => a.trimester.localeCompare(b.trimester));
+  const className = student.classes?.[0]?.name;
+  const skillWidth = { flex: 1 };
+  return (
     <Document>
-      <Page size="A4" orientation="landscape" style={styles.page}>
-        <Text style={styles.title}>
-          Résultats de {student.firstName} {student.lastName.toUpperCase()} {student.classes ? `(${student.classes[0].name})` : ''}
-        </Text>
-        <View style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-          <View style={styles.section}>
-            <View style={styles.table}>
-
-              {/* Header */}
-              <View style={[styles.tableRow, styles.tableHeader]}>
-                <Text style={[styles.tableCell, styles.cellTR]}>TR</Text>
-                <Text style={[styles.tableCell, styles.cellName]}>Évaluation</Text>
-                <Text style={[styles.tableCell, styles.cellNote]}>Note</Text>
-                {skills.map((skill) => (
-                  <Text
-                    key={skill.id}
-                    style={[
-                      styles.tableCell,
-                      styles.cellSkill,
-                    ]}
-                  >
-                    {skill.name}
-                  </Text>
-                ))}
+      <Page size="A4" orientation="portrait" style={s.page}>
+        <View style={s.header}>
+          <Text style={s.student}>{student.firstName} {student.lastName.toUpperCase()}</Text>
+          {className && <Text style={{ fontSize: 10, color: C.muted }}>{className}</Text>}
+        </View>
+        <View style={s.overview} wrap={skills.length > 12}>
+          <View style={skills.length > 0 ? s.resultsColumn : { flex: 1 }}>
+            <Text style={s.section}>01 — SYNTHÈSE DES RÉSULTATS</Text>
+            <View style={s.cards}>
+              {active.map((tr, i) => <View key={tr} style={s.card}>
+                <View style={s.cardLabel}>
+                  <Text style={s.label}>Trimestre {i + 1}</Text>
+                  <Trend current={marks[i]} previous={marks[i - 1]} showDelta />
+                </View>
+                <Text style={s.metric}>{format(marks[i])}<Text style={s.unit}>{marks[i] !== undefined ? ' /20' : ''}</Text></Text>
+              </View>)}
+              <View style={[s.card, s.annualCard]}>
+                <Text style={[s.label, s.cardLabel]}>Année à ce jour</Text>
+                <Text style={s.metric}>{format(annual)}<Text style={s.unit}>{annual !== undefined ? ' /20' : ''}</Text></Text>
               </View>
-
-              {/* Rows */}
-              {[...tests].reverse().map((test, index) => {
-                const comment = test.comment?.trim();
-                const rowColor = index % 2 === 0 ? styles.rowEven : styles.rowOdd;
-
-                return (
-                  <Fragment key={test.id}>
-                    <View style={[styles.tableRow, rowColor]}>
-                      <Text style={[styles.tableCell, styles.cellTR]}>{test.test.trimester}</Text>
-                      <Text style={[styles.tableCell, styles.cellName]}>{test.test.name}</Text>
-                      <Text style={[styles.tableCell, styles.cellNote]}>
-                        {test.isAbsent ? 'ABS' : test.isUnmarked ? 'NN' :
-                        `${test.mark ?? 'x'}/${test.test.scale}`}
-                      </Text>
-                      {skills.map((skill) => {
-                        const result = test.studenttesthasskill.find((sths => sths.skill.id === skill.id));
-                        const color = getSkillColor(result?.level ?? SkillLevelEnum.NN);
-                        return (
-                          <View
-                            key={skill.id}
-                            style={[
-                              styles.tableCell,
-                              styles.cellSkill,
-                            ]}
-                          >
-                            {result?.level && color !== '#f0f9ff' ? (
-                              <View style={styles.skillLevelWrapper}>
-                                <View style={[styles.skillDot, { backgroundColor: color }]} />
-                                <Text>{"Niveau " + result.level[3]}</Text>
-                              </View>
-                            ) : (<Text> X </Text>)}
-                          </View>
-                        );
-                      })}
-                    </View>
-                    {comment && (
-                      <View style={[styles.tableRow, rowColor]}>
-                        <Text style={styles.commentCell}>
-                          <Text style={{ fontWeight: 'bold' }}>Commentaire : </Text>
-                          {comment}
-                        </Text>
-                      </View>
-                    )}
-                  </Fragment>
-                );
-              })}
-
             </View>
           </View>
-          
-        </View>
-        <View style={styles.simpleBox}>
-          <Text>
-            Moyenne générale : {average.toFixed(2)} / 20 
-          </Text>
-            {(() => {
-              const rows: (typeof skills)[] = [];
-              for (let i = 0; i < skills.length; i += 3) {
-                rows.push(skills.slice(i, i + 3));
-              }
-              return rows.map((pair, rIdx) => (
-                <View key={`skill-row-${rIdx}`} style={styles.skillsThreeColRow}>
-                  {pair.map((skillItem, cIdx) => {
-                    if (!skillItem) return <View key={`empty-${cIdx}`} style={styles.skillCol} />;
-                    const hasAverage = Number.isFinite(skillItem.result.average);
-                    const pct = hasAverage
-                      ? Math.min(Math.max((skillItem.result.average / 4) * 100, 0), 100)
-                      : 0;
-                    const color = hasAverage
-                      ? getProgressColor(skillItem.result.average)
-                      : '#e6e6e6';
-                    return (
-                      <View key={skillItem.id} style={styles.skillCol}>
-                        <View style={styles.progressContainer}>
-                          <View style={styles.progressLabels}>
-                            <Text>{skillItem.name}</Text>
-                            <Text>
-                              {hasAverage ? `${skillItem.result.average.toFixed(2)}/4` : 'NN'}
-                            </Text>
-                          </View>
-                          <View style={styles.progressBarOuter}>
-                            <View style={[styles.progressBarInner, { width: `${pct}%`, backgroundColor: color }]} />
-                          </View>
-                        </View>
-                      </View>
-                    );
-                  })}
+          {skills.length > 0 && <View style={s.skillsColumn}>
+            <Text style={s.section} minPresenceAhead={35}>02 — ÉVOLUTION DES COMPÉTENCES</Text>
+            <View style={[s.row, s.head]} wrap={false}>
+              <Text style={[s.cell, s.left, { flex: 2 }]}>Compétence</Text>
+              {active.map(tr => <Text key={tr} style={s.compactSkillHeader}>{tr}</Text>)}
+              <Text style={s.compactSkillHeader}>Année</Text>
+            </View>
+            {skills.map((skill, i) => <View key={skill.id} style={[s.row, i % 2 === 0 ? s.even : {}]} wrap={false}>
+              <Text style={[s.cell, s.left, { flex: 2 }]}>{skill.name}</Text>
+              {active.map((tr, j) => <View key={tr} style={s.compactSkillCell}>
+                <View style={s.inline}>
+                  {skill.results[j] !== undefined && <View style={[s.dot, { backgroundColor: skillColor(skill.results[j]!) }]} />}
+                  <Text>{format(skill.results[j], Number.isInteger(skill.results[j]) ? 0 : 2)}{skill.results[j] !== undefined ? '/4' : ''}</Text>
+                  <Trend current={skill.results[j]} previous={skill.results[j - 1]} />
                 </View>
-              ));
-            })()}
+              </View>)}
+              <View style={s.compactSkillCell}><Text>{format(skill.annual)}{skill.annual !== undefined ? '/4' : ''}</Text></View>
+            </View>)}
+            <View style={s.legend}>
+              <View style={s.inline}><Trend current={1} previous={0}/><Text style={s.muted}>Progression</Text></View>
+              <View style={s.inline}><Trend current={1} previous={1}/><Text style={s.muted}>Stable</Text></View>
+              <View style={s.inline}><Trend current={0} previous={1}/><Text style={s.muted}>Recul</Text></View>
+              <Text style={s.muted}>— Non évalué</Text>
+            </View>
+          </View>}
         </View>
-        <View style={styles.comment}>
-          <Text style={{fontWeight: 700, marginBottom: 5}}> Appréciations : </Text>
-          {reports.map(report => (
-            report.description.length > 1 && (<Text key={report.id}>{report.trimester}: {report.description}</Text>)
-          ))}
+        <Text style={s.section} minPresenceAhead={65}>03 — DÉTAIL DES ÉVALUATIONS</Text>
+        {/* A wrapping table container limits fixed header repetition to table pages. */}
+        <View wrap>
+          <View style={[s.row, s.head]} fixed wrap={false}>
+            <Text style={[s.cell, { width: 30 }]}>TR</Text>
+            <Text style={[s.cell, s.left, { flex: 3 }]}>Évaluation</Text>
+            <Text style={[s.cell, { width: 47 }]}>Note</Text>
+            {skills.map(k => <Text key={k.id} style={[s.cell, skillWidth, { fontSize: skills.length > 6 ? 6 : 7 }]}>{k.name}</Text>)}
+          </View>
+          {[...tests].reverse().map((t, i) => <View key={t.id} style={i % 2 === 0 ? s.even : {}}>
+            <View style={s.row} wrap={false}>
+              <Text style={[s.cell, { width: 30 }]}>{t.test.trimester}</Text>
+              <Text style={[s.cell, s.left, { flex: 3 }]}>{t.test.name}</Text>
+              <Text style={[s.cell, { width: 47, fontWeight: 'bold' }]}>
+                {t.isAbsent ? 'ABS' : t.isUnmarked ? 'NN' : finite(t.mark) ? t.mark + '/' + t.test.scale : '—'}
+              </Text>
+              {skills.map(k => {
+                const level = t.studenttesthasskill.find(x => x.skill.id === k.id)?.level;
+                return <View key={k.id} style={s.skillCell}>
+                  {!t.isAbsent && !t.isUnmarked && isAssessed(level) ? <View style={s.inline}><View style={[s.dot, { backgroundColor: getSkillColor(level!) }]}/><Text>{String(level).slice(3)}</Text></View> : <Text style={s.muted}>—</Text>}
+                </View>;
+              })}
+            </View>
+            {!!t.comment?.trim() && <Text style={s.comment}>{t.comment.trim()}</Text>}
+          </View>)}
+          {!tests.length && <Text style={s.muted}>Aucune évaluation enregistrée.</Text>}
+        </View>
+        {reportList.length > 0 && <View>
+          <Text style={s.section} minPresenceAhead={35}>04 — APPRÉCIATIONS</Text>
+          {reportList.map(r => <View key={r.id} style={s.report}>
+            <Text style={s.reportTitle}>{r.trimester}</Text>
+            <Text>{r.description.trim().replace(/\r\n/g, '\n').replace(/\n[ \t]*\n+/g, '\n')}</Text>
+          </View>)}
+        </View>}
+        <View style={s.footer} fixed>
+          <Text>TeacherMarks — Suivi pédagogique</Text>
+          <Text render={({ pageNumber, totalPages }) => pageNumber + ' / ' + totalPages}/>
         </View>
       </Page>
     </Document>

@@ -39,6 +39,30 @@ export function getStudentAverage(studentTests: StudentTestByStudentInterface[])
   return totalScale > 0 ? calculateStudentAverage(marks, totalScale) : 0;
 }
 
+export interface StudentAverageByTrimesterInterface {
+  trimester: TrimesterEnum | "ANNUAL";
+  average: number;
+}
+
+export function getStudentAverageByTrimester(
+  studentTests: StudentTestByStudentInterface[]
+): StudentAverageByTrimesterInterface[] {
+  const averages = Object.values(TrimesterEnum).map((trimester) => ({
+    trimester,
+    average: getStudentAverage(
+      studentTests.filter((studentTest) => studentTest.test.trimester === trimester)
+    ),
+  }));
+
+  return [
+    ...averages,
+    {
+      trimester: "ANNUAL",
+      average: getStudentAverage(studentTests),
+    },
+  ];
+}
+
 export function countAbsent(studentTests : StudentTestInterface[]): number {
     return studentTests.filter((sT) => sT.isAbsent === true).length
 }
