@@ -16,7 +16,7 @@ import EditSchoolClassPage from './pages/SchoolClass/EditSchoolClass.page';
 import SkillListPage from './pages/skill/SkillList.page';
 import SkillEditPage from './pages/skill/SkillEdit.page';
 import StudentsAddPage from './pages/students/studentsAdd.page';
-import StudentDetailsPage from './pages/students/studentDetails.page';
+import StudentDetailsPage, { StudentResults } from './pages/students/studentDetails.page';
 import TestDetailsPage from './pages/Tests/TestDetails.page';
 import TestEditPage from './pages/Tests/TestEdit.page';
 import SkillAddPage from './pages/skill/SkillAdd.page';
@@ -29,7 +29,7 @@ import BottomNav from './components/ui/footer/BottomNav';
 import { ToastProvider } from './contexts/ToastContext';
 
 import { useAuthStore } from './hooks/useAuthStore';
-import { TeacherQuizzes, StudentQuizzes, StudentProfile, StudentResults } from './Quiz';
+import { TeacherQuizzes, StudentQuizzes, StudentProfile } from './Quiz';
 
 import StudentAccounts from './StudentAccounts';
 function App() {

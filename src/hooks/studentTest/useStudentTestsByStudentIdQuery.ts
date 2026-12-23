@@ -1,16 +1,18 @@
+import { useAuthStore } from "../useAuthStore";
 import { useQuery } from "@tanstack/react-query";
 import { StudentTestByStudentInterface } from "../../interfaces/student-test.interface";
 import { getAllStudentTestsByStudentId } from "../../api/studenttest";
 import { getAverageBySkillByTrimester, getAverageSkillById, getStudentAverageByTrimester } from "../../utils/calculations/average.function";
 
-export default function useStudentTestsByStudentIdQuery(studentId : number) {
+export default function useStudentTestsByStudentIdQuery(studentId? : number) {
+    const userId = useAuthStore(s => s.user?.id);
 
     const {
       data: studentTests,
       isLoading: studentTestsLoading,
       isError: studentTestsError,
     } = useQuery<StudentTestByStudentInterface[]>({
-      queryKey: ["studentTestsByStudentId", studentId],
+      queryKey: ["studentTestsByStudentId", studentId, userId],
       queryFn: () => getAllStudentTestsByStudentId(studentId),
     });
 

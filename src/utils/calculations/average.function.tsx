@@ -24,7 +24,7 @@ export function calculateStudentAverage(numbers : number[], totalScale : number)
 export function getStudentAverage(studentTests: StudentTestByStudentInterface[]): number {
   // only count tests where student was present and marked
   const validTests = studentTests.filter(
-    (st) => !st.isAbsent && !st.isUnmarked
+    (st) => !st.isAbsent && !st.isUnmarked && st.mark != null
   );
 
   const marks = validTests.map(
@@ -98,7 +98,7 @@ export function getAverageSkillById(studentTests : StudentTestInterface[] | Stud
     
     // 1. get each result for given skill Id
     const skillList : SkillLevelEnum[] = []
-    studentTests.forEach((studentTest) => studentTest.studenttesthasskill.filter((st) => st.skill.id === skillId).forEach(skills => skillList.push(skills.level)));
+    studentTests.filter(st => !st.isAbsent && !st.isUnmarked).forEach(st => st.studenttesthasskill.filter(entry => entry.skill.id === skillId).forEach(entry => skillList.push(entry.level)));
     
     // 2. only keep the LVL-* labeled skill levels and format into number
     const skills : number[] = []
@@ -180,7 +180,7 @@ export function getAverageBySkillByTrimester(
       const average =
         numericLevels.length > 0
           ? numericLevels.reduce((a, b) => a + b, 0) / numericLevels.length
-          : 0;
+          : Number.NaN;
 
       skills.push({
         id: skill.id,
@@ -197,4 +197,3 @@ export function getAverageBySkillByTrimester(
 
   return results;
 }
-

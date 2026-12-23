@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 331 62" role="img" aria-labelledby="name">
+  <title id="name">TeacherMarks</title>
+  <g transform="translate(9 15) skewX(-7)" fill="none" stroke="#fff" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 0h18M9 0v30 M41 0H26v30h15M26 14h12 M48 30 57 0l9 30M51 21h12
+             M89 3C66-14 65 45 89 28 M98 0v30m18-30v30M98 14h18
+             M141 0h-15v30h15m-15-16h12 M150 30V0h7c15 0 14 17 0 17h-7m8 0 10 13"/>
+    <path stroke="#ff7038" stroke-width="8" d="M177 33 182-5l14 22 16-24 2 39"/>
+    <path stroke="#fac215" stroke-width="4.5" d="m189 31 6 6 11-13"/>
+    <path d="M225 30 234 0l9 30m-15-9h12 M251 30V0h7c15 0 14 17 0 17h-7m8 0 10 13
+             M278 0v30m17-30-17 18m8-8 11 20 M319 3C309-6 295 7 310 14s10 22-7 14"/>
+  </g>
+</svg>

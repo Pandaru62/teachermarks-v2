@@ -195,7 +195,7 @@ function StudentHeader() {
   return (
     <header className="student-bar">
       <Link to="/qcm">
-        <img src="/Logo_TeacherMarks/OrangeM.png" alt="Teachermarks" width="205" />
+        <img src="/Logo_TeacherMarks/Teachermarks.svg" alt="Teachermarks" width="205" />
       </Link>
       <nav aria-label="Navigation élève" className="hidden lg:flex">
         {studentNavigation.map(({ to, label, Icon }) => (
@@ -220,7 +220,7 @@ export default function Header() {
     return (
       <header className="student-bar">
         <Link to="/">
-          <img src="/Logo_TeacherMarks/OrangeM.png" alt="Teachermarks" width="205" />
+          <img src="/Logo_TeacherMarks/Teachermarks.svg" alt="Teachermarks" width="205" />
         </Link>
         {location.pathname === '/signup' ? (
           <Link to="/">Connexion</Link>
@@ -257,7 +257,7 @@ function TeacherHeader() {
       <div className="relative mx-auto flex items-center justify-between text-blue-gray-100">
         <Typography as="a" href="/" className="mr-4 ml-2 cursor-pointer py-1.5 font-medium">
           <img
-            src="/Logo_TeacherMarks/OrangeM.png"
+            src="/Logo_TeacherMarks/Teachermarks.svg"
             alt="Teachermarks"
             className="w-[205px] h-auto"
           />

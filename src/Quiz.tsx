@@ -1,3 +1,5 @@
+import { FolderIcon } from '@heroicons/react/24/solid';
+import { ChevronRightIcon } from '@heroicons/react/24/outline';
 import { FolderActions, FolderTile, type Folder } from './QuizFolders';
 import {
   ArrowLeftIcon,
@@ -961,13 +963,30 @@ function Briefing({
   );
 }
 
+function QuizProgress({ items }: { items: Available[] }) {
+  const done = items.filter((q) => q.completed).length;
+  const left = items.length - done;
+  return (
+    <div className="quiz-completion">
+      <div className="line">
+        <strong>
+          {done} / {items.length} QCM terminé{done > 1 ? 's' : ''}
+        </strong>
+        <strong>{Math.round((100 * done) / items.length)} %</strong>
+      </div>
+      <progress aria-label="QCM terminés" value={done} max={items.length} />
+      <small>{left ? left + ' à terminer' : 'Tout est terminé !'}</small>
+    </div>
+  );
+}
+
 export function StudentQuizzes() {
   const review = useMutation({
     mutationFn: async (id: number) => (await api.get<Review>('quizzes/' + id + '/review')).data
   });
   const user = useAuthStore((s) => s.user);
   const [selected, choose] = useState<number>();
-  const [theme, filter] = useState(-1);
+  const [params] = useSearchParams();
 
   const { data, error, refetch } = useQuery({
     queryKey: ['available', user?.id],
@@ -975,11 +994,20 @@ export function StudentQuizzes() {
   });
   const quizzes = data ?? [];
   const intro = quizzes.find((q) => q.id === selected && !q.locked);
-  const done = quizzes.filter((q) => q.completed).length;
-  const themes = Array.from(
-    new Map(quizzes.map((q) => [q.folder?.id ?? 0, q.folder?.name ?? 'Sans thème'])).entries()
-  ).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
-  const activeTheme = themes.some(([id]) => id === theme) ? theme : -1;
+  const folders = new Map<number, Named & { items: Available[] }>();
+  const loose: Available[] = [];
+  for (const q of quizzes) {
+    if (!q.folder) {
+      loose.push(q);
+      continue;
+    }
+    const folder = folders.get(q.folder.id) ?? { ...q.folder, items: [] as Available[] };
+    folder.items.push(q);
+    folders.set(folder.id, folder);
+  }
+  const themes = [...folders.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const current = folders.get(Number(params.get('dossier')));
+  const visible = current?.items ?? loose;
   const start = useMutation({
     onSuccess: () => choose(undefined),
     mutationFn: async (id: number) => (await api.post<Session>('quizzes/' + id + '/start')).data
@@ -1016,7 +1044,13 @@ export function StudentQuizzes() {
       ) : (
         <>
           <div className="line">
-            <h1>Mes quiz</h1>
+            {current && (
+              <Link className="flex items-center gap-2 font-bold text-test-100" to="/qcm">
+                <ArrowLeftIcon className="w-5" />
+                Mes quiz
+              </Link>
+            )}
+            <h1>{current?.name ?? 'Mes quiz'}</h1>
           </div>
           <ErrorNotice error={error || review.error} />
           {!data && !error && <p>Chargement…</p>}
@@ -1025,81 +1059,74 @@ export function StudentQuizzes() {
           )}
           {!!quizzes.length && (
             <section className="compact">
-              <div className="line">
-                <strong>
-                  {done} / {quizzes.length} QCM terminés
-                </strong>
-                <strong>{Math.round((100 * done) / quizzes.length)} %</strong>
-              </div>
-              <progress aria-label="QCM terminés" value={done} max={quizzes.length} />
-              <select
-                aria-label="Filtrer par thème"
-                value={activeTheme}
-                onChange={(e) => filter(Number(e.target.value))}
-              >
-                <option value={-1}>Tous les thèmes</option>
-                {themes.map(([id, n]) => (
-                  <option key={id} value={id}>
-                    {n}
-                  </option>
-                ))}
-              </select>
+              <QuizProgress items={current?.items ?? quizzes} />
             </section>
           )}
-          {themes
-            .filter(([id]) => activeTheme === -1 || activeTheme === id)
-            .map(([id, name]) => (
-              <div key={id} className="theme">
-                <h2>{name}</h2>
-                {quizzes
-                  .filter((q) => (q.folder?.id ?? 0) === id)
-                  .map((q) => (
-                    <section key={q.id} className="compact">
-                      <div className="line">
-                        <h3>{q.title}</h3>
-                        <span className={q.completed && !q.progress ? 'badge live' : 'badge'}>
-                          {q.progress ? 'En pause' : q.completed ? 'Terminé' : 'À faire'}
-                        </span>
-                      </div>
-                      <div className="line">
-                        <div>
-                          {q.finishedAt && (
-                            <small>
-                              Réalisé le {new Date(q.finishedAt).toLocaleDateString('fr-FR')}
-                            </small>
-                          )}
-                          {q.score !== undefined && (
-                            <strong className="block">
-                              Note · {q.score} / {q.total}
-                            </strong>
-                          )}
-                          {q.progress && (
-                            <small className="block">
-                              Question {q.progress.position + 1} · {duration(q.progress.durationMs)}
-                            </small>
-                          )}
-                        </div>
-                        <div className="actions">
-                          {q.completed && q.allowReview && (
-                            <button disabled={review.isPending} onClick={() => review.mutate(q.id)}>
-                              Voir le corrigé
-                            </button>
-                          )}
-                          {!q.locked && (
-                            <button
-                              className="primary"
-                              disabled={review.isPending}
-                              onClick={() => choose(q.id)}
-                            >
-                              {q.progress ? 'Reprendre' : q.completed ? 'Refaire' : 'Ouvrir'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </section>
-                  ))}
+          {!current && themes.length > 0 && (
+            <>
+              <h2>Mes thèmes</h2>
+              <div className="folder-grid">
+                {themes.map((theme) => (
+                  <Link className="student-folder" key={theme.id} to={'?dossier=' + theme.id}>
+                    <span className="flex items-center gap-3">
+                      <FolderIcon className="w-10 shrink-0 text-test-100" />
+                      <strong className="flex-1 text-lg">{theme.name}</strong>
+                      <ChevronRightIcon className="w-5 shrink-0" />
+                    </span>
+                    <QuizProgress items={theme.items} />
+                  </Link>
+                ))}
               </div>
+            </>
+          )}
+          <div className="theme">
+            {!current && !!visible.length && !!themes.length && (
+              <h2 className="mt-6">Sans thème</h2>
+            )}
+            {visible.map((q) => (
+              <section key={q.id} className="compact">
+                <div className="line">
+                  <h3>{q.title}</h3>
+                  <span className={q.completed && !q.progress ? 'badge live' : 'badge'}>
+                    {q.progress ? 'En pause' : q.completed ? 'Terminé' : 'À faire'}
+                  </span>
+                </div>
+                <div className="line">
+                  <div>
+                    {q.finishedAt && (
+                      <small>Réalisé le {new Date(q.finishedAt).toLocaleDateString('fr-FR')}</small>
+                    )}
+                    {q.score !== undefined && (
+                      <strong className="block">
+                        Note · {q.score} / {q.total}
+                      </strong>
+                    )}
+                    {q.progress && (
+                      <small className="block">
+                        Question {q.progress.position + 1} · {duration(q.progress.durationMs)}
+                      </small>
+                    )}
+                  </div>
+                  <div className="actions">
+                    {q.completed && q.allowReview && (
+                      <button disabled={review.isPending} onClick={() => review.mutate(q.id)}>
+                        Voir le corrigé
+                      </button>
+                    )}
+                    {!q.locked && (
+                      <button
+                        className="primary"
+                        disabled={review.isPending}
+                        onClick={() => choose(q.id)}
+                      >
+                        {q.progress ? 'Reprendre' : q.completed ? 'Refaire' : 'Ouvrir'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </section>
             ))}
+          </div>
         </>
       )}
     </main>
@@ -1117,32 +1144,38 @@ type PastAttempt = {
   total?: number;
 };
 
-export function StudentResults() {
+export function QuizHistory({ studentId }: { studentId?: number }) {
   const id = useAuthStore((s) => s.user?.id);
   const { data, error, isPending } = useQuery({
-    queryKey: ['results', id],
-    queryFn: async () => (await api.get<PastAttempt[]>('quizzes/results')).data
+    queryKey: ['results', id, studentId],
+    queryFn: async () =>
+      (
+        await api.get<PastAttempt[]>(
+          studentId === undefined ? 'quizzes/results' : 'quizzes/results/student/' + studentId
+        )
+      ).data
   });
   const review = useMutation({
     mutationFn: async (a: PastAttempt) =>
       (await api.get<Review>('quizzes/' + a.quizId + '/review/' + a.id)).data
   });
   return (
-    <main className="quiz">
+    <div className="quiz">
       {review.data ? (
         <Correction history value={review.data} close={() => review.reset()} />
       ) : (
         <>
-          <h1>Mes résultats</h1>
-          <p>Retrouve tes tentatives terminées, de la plus récente à la plus ancienne.</p>
+          <p>Tentatives terminées, de la plus récente à la plus ancienne.</p>
           <ErrorNotice error={error || review.error} />
           {isPending && <p>Chargement…</p>}
           {data?.length === 0 && (
             <section>
               <p>Aucun quiz terminé pour le moment.</p>
-              <Link className="font-bold text-test-100" to="/qcm">
-                Voir mes quiz →
-              </Link>
+              {studentId === undefined && (
+                <Link className="font-bold text-test-100" to="/qcm">
+                  Voir mes quiz →
+                </Link>
+              )}
             </section>
           )}
           {data?.map((a) => (
@@ -1173,7 +1206,7 @@ export function StudentResults() {
           ))}
         </>
       )}
-    </main>
+    </div>
   );
 }
 

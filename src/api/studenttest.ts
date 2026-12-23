@@ -10,8 +10,8 @@ export default async function getAllStudentTestsByTestId(testId : number) : Prom
     return parsedData
 }
 
-export async function getAllStudentTestsByStudentId(studentId : number) : Promise<StudentTestByStudentInterface[]> {
-    const { data } = await apiClient.get(`/student-test/student/${studentId}`);
+export async function getAllStudentTestsByStudentId(studentId? : number) : Promise<StudentTestByStudentInterface[]> {
+    const { data } = await apiClient.get(studentId === undefined ? "/student-test/me" : `/student-test/student/${studentId}`);
     const parsedData = data.map((t : StudentTestInterface) => ({
         ...t,
         mark: Number(t.mark),

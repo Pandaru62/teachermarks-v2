@@ -346,3 +346,17 @@
   background: #076a87;
   border-radius: 12px;
 }
+.student-folder {
+  padding: 16px;
+  min-width: 0;
+  background: white;
+  border: 1px solid #dce5eb;
+  border-radius: 18px;
+  color: #21364b;
+  box-shadow: 0 4px 14px #172a430a;
+}
+.student-folder:hover, .student-folder:focus-visible {
+  border-color: #076a87;
+  background: #f2f8fb;
+}
+.quiz .student-folder .line { margin-bottom: 0; }
