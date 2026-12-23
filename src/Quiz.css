@@ -193,3 +193,156 @@
   height: 12px;
   margin: 4px 0 10px;
 }
+
+.teacher-library button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.teacher-library button svg {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.teacher-library button.primary {
+  background: #fac215;
+  color: #1c3545;
+  font-weight: 700;
+  box-shadow: 0 2px 3px #1534411c;
+}
+.teacher-library .back-link {
+  background: transparent;
+  color: #076a87;
+  padding: 8px 0;
+}
+.library-filter,
+.folder-tools,
+.quiz-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.library-filter {
+  background: #edf4f7;
+  border-radius: 14px;
+  gap: 4px;
+  padding: 4px;
+  margin: 12px 0 20px;
+}
+.teacher-library .library-filter button {
+  flex: 1;
+  padding: 8px 4px;
+  white-space: nowrap;
+}
+.teacher-library .library-filter button[aria-pressed='true'] {
+  background: #076a87;
+  color: white;
+}
+.folder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
+  margin-top: 16px;
+  align-items: start;
+}
+.teacher-library section.folder-tile {
+  margin: 0;
+  gap: 10px;
+  padding: 14px;
+}
+.teacher-library .folder-tile:hover {
+  border-color: #54c3b2;
+}
+.teacher-library .folder-open {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 20px;
+  text-align: left;
+  gap: 12px;
+  background: transparent;
+  padding: 4px;
+}
+.teacher-library .folder-open:hover {
+  background: #f2f8fb;
+}
+.folder-open strong,
+.folder-open small {
+  display: block;
+}
+.folder-open strong {
+  font-size: 18px;
+}
+.teacher-library .folder-open svg:first-child {
+  width: 42px;
+  height: 42px;
+  color: #076a87;
+}
+.folder-tools button {
+  flex: 1;
+}
+.teacher-library > .folder-tools button {
+  flex: none;
+}
+.folder-edit {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.folder-edit input,
+.folder-edit label,
+.folder-tile {
+  min-width: 0;
+  width: 100%;
+}
+.teacher-library section.quiz-item {
+  padding: 16px;
+  gap: 12px;
+}
+.quiz-controls {
+  gap: 16px;
+}
+.quiz-completion {
+  flex: 1 1 190px;
+  font-size: 14px;
+}
+.quiz .quiz-completion progress {
+  display: block;
+  margin: 4px 0 0;
+  appearance: none;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #e2edf0;
+  accent-color: #076a87;
+}
+.quiz-item details {
+  border-top: 1px solid #e3eaef;
+  padding-top: 6px;
+}
+.quiz-item details details {
+  border: none;
+}
+@media (max-width: 600px) {
+  .teacher-library .quiz-controls .actions {
+    width: 100%;
+  }
+  .teacher-library .quiz-controls button {
+    flex: 1 1 auto;
+    padding: 10px 6px;
+  }
+  .teacher-library h1 {
+    font-size: 26px;
+  }
+}
+.quiz-completion progress::-webkit-progress-bar {
+  background: #e2edf0;
+}
+.quiz-completion progress::-webkit-progress-value {
+  background: #076a87;
+  border-radius: 12px;
+}
+.quiz-completion progress::-moz-progress-bar {
+  background: #076a87;
+  border-radius: 12px;
+}

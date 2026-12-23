@@ -1,3 +1,12 @@
+import { FolderActions, FolderTile, type Folder } from './QuizFolders';
+import {
+  ArrowLeftIcon,
+  LockClosedIcon,
+  LockOpenIcon,
+  PencilSquareIcon,
+  PlusIcon,
+  ArchiveBoxIcon
+} from '@heroicons/react/24/outline';
 import { useEffect, useState, useRef } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -36,7 +45,11 @@ type Result = {
   durationMs: number;
   finishedAt: string;
 };
-type Library = { classes: Named[]; folders: Named[]; quizzes: (Draft & { attempts: Result[] })[] };
+type Library = {
+  classes: Named[];
+  folders: Folder[];
+  quizzes: (Draft & { attempts: Result[]; completion: { completed: number; total: number } })[];
+};
 const question = (kind: Question['kind'] = 'choice'): Question => ({
   kind,
   prompt: '',
@@ -107,11 +120,14 @@ function Editor({
             onChange={(e) => patch({ folderId: Number(e.target.value) || null })}
           >
             <option value="">Sans dossier</option>
-            {library.folders.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
+            {library.folders
+              .filter((f) => !f.isArchived || f.id === initial.folderId)
+              .map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                  {f.isArchived ? ' (archivé)' : ''}
+                </option>
+              ))}
           </select>
         </label>
       </section>
@@ -333,8 +349,19 @@ function QuickAccess({
 
 export function TeacherQuizzes() {
   const user = useAuthStore((s) => s.user);
-  const [folder, filter] = useState(-1);
-  const [name, rename] = useState('');
+  const [params, setParams] = useSearchParams();
+  const folderId = Number(params.get('dossier'));
+  const archives = params.get('archives') === '1';
+  const status = params.get('etat') ?? 'tous';
+  const changeView = (changes: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    setParams(next);
+    window.scrollTo(0, 0);
+  };
   const [draft, edit] = useState<Draft>();
   const { data, error, refetch } = useQuery({
     queryKey: ['quizzes', user?.id],
@@ -348,149 +375,236 @@ export function TeacherQuizzes() {
       api.post('quizzes/' + q.id + '/publication', { published: !q.published }),
     onSuccess: reload
   });
-  const create = useMutation({
-    mutationFn: () => api.post('quizzes/folders', { name }),
-    onSuccess: () => {
-      rename('');
-      reload();
-    }
-  });
+
   if (!data)
     return <main className="quiz">{error ? <ErrorNotice error={error} /> : 'Chargement…'}</main>;
-  const quizzes = data.quizzes.filter((q) => folder === -1 || (q.folderId ?? 0) === folder);
-  return (
-    <main className="quiz">
-      {draft ? (
+  const folder = data.folders.find((f) => f.id === folderId);
+  const matches = (q: Draft) =>
+    status === 'en-ligne' ? q.published : status === 'hors-ligne' ? !q.published : true;
+  const groups = new Map<number | null, Library['quizzes']>();
+  for (const q of data.quizzes) {
+    if (!matches(q)) continue;
+    const list = groups.get(q.folderId) ?? [];
+    list.push(q);
+    groups.set(q.folderId, list);
+  }
+  const folders = data.folders.filter(
+    (f) => f.isArchived === archives && (status === 'tous' || groups.has(f.id))
+  );
+  const archivedCount = data.folders.filter((f) => f.isArchived).length;
+  const quizzes = !folder && archives ? [] : (groups.get(folder?.id ?? null) ?? []);
+  const add = () =>
+    edit({
+      title: '',
+      folderId: folder?.id ?? null,
+      classIds: [],
+      published: false,
+      singleAttempt: true,
+      allowReview: false,
+      immediate: false,
+      showScore: true,
+      questions: [question()]
+    });
+  if (draft)
+    return (
+      <main className="quiz">
         <Editor
           library={data}
           initial={draft}
           close={() => {
             edit(undefined);
-            reload();
+            void reload();
             window.scrollTo(0, 0);
           }}
         />
+      </main>
+    );
+  return (
+    <main className="quiz teacher-library">
+      {folder ? (
+        <button
+          className="back-link"
+          onClick={() => changeView({ dossier: '', archives: folder.isArchived ? '1' : '' })}
+        >
+          <ArrowLeftIcon />
+          Retour aux dossiers
+        </button>
+      ) : archives ? (
+        <button className="back-link" onClick={() => changeView({ archives: '' })}>
+          <ArrowLeftIcon />
+          Retour aux dossiers
+        </button>
       ) : (
-        <>
-          <Link to="/">← Accueil</Link>
-          <div className="line">
-            <h1>Mes QCM</h1>
+        <Link to="/">← Accueil</Link>
+      )}
+      <div className="line">
+        <h1>{folder?.name ?? (archives ? 'Dossiers archivés' : 'Mes QCM')}</h1>
+        {!archives && !folder?.isArchived && (
+          <button className="primary" onClick={add}>
+            <PlusIcon />
+            Nouveau QCM
+          </button>
+        )}
+      </div>
+      <div className="library-filter" role="group" aria-label="État de publication">
+        {Object.entries({ tous: 'Tous', 'en-ligne': 'En ligne', 'hors-ligne': 'Hors ligne' }).map(
+          ([key, text]) => (
             <button
-              className="primary"
-              onClick={() =>
-                edit({
-                  title: '',
-                  folderId: folder > 0 ? folder : null,
-                  classIds: [],
-                  published: false,
-                  singleAttempt: true,
-                  allowReview: false,
-                  immediate: false,
-                  showScore: true,
-                  questions: [question()]
-                })
-              }
+              key={key}
+              aria-pressed={status === key}
+              onClick={() => changeView({ etat: key === 'tous' ? '' : key })}
             >
-              + Nouveau QCM
+              {text}
             </button>
-          </div>
-          <section>
-            <select
-              aria-label="Filtrer par dossier"
-              value={folder}
-              onChange={(e) => filter(Number(e.target.value))}
-            >
-              <option value={-1}>Tous les dossiers</option>
-              <option value={0}>Sans dossier</option>
-              {data.folders.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-            <form
-              className="line"
-              onSubmit={(e) => {
-                e.preventDefault();
-                create.mutate();
+          )
+        )}
+      </div>
+      {!folder && (
+        <>
+          {!archives && (
+            <div className="line">
+              <h2>Dossiers</h2>
+              <button className="back-link" onClick={() => changeView({ archives: '1' })}>
+                <ArchiveBoxIcon />
+                Archives ({archivedCount})
+              </button>
+            </div>
+          )}
+          {!archives && (
+            <FolderActions
+              reload={async () => {
+                await reload();
+                if (status !== 'tous') changeView({ etat: '' });
               }}
-            >
-              <input
-                required
-                placeholder="Nom du dossier"
-                maxLength={191}
-                value={name}
-                onChange={(e) => rename(e.target.value)}
-              />
-              <button disabled={create.isPending}>Créer un dossier</button>
-            </form>
-            <ErrorNotice error={create.error} />
-          </section>
-          {!quizzes.length && <section>Aucun QCM dans cette sélection.</section>}
-          <ErrorNotice error={publication.error} />
-          {quizzes.map(({ attempts, ...q }) => (
-            <section className="compact" key={q.id}>
-              <div className="line">
-                <div>
-                  <h2>{q.title}</h2>
-                  <small>
-                    {data.folders.find((f) => f.id === q.folderId)?.name ?? 'Sans dossier'} ·{' '}
-                    {q.classIds.length} classe(s)
-                  </small>
-                </div>
-                <span className={q.published ? 'badge live' : 'badge'}>
-                  {q.published ? '● EN LIGNE' : 'BROUILLON'}
-                </span>
-              </div>
-              <details>
-                <summary>Paramètres, accès et résultats ({attempts.length})</summary>
-                <div className="line">
-                  <button disabled={publication.isPending} onClick={() => publication.mutate(q)}>
-                    {q.published ? 'Verrouiller' : 'Mettre en ligne'}
-                  </button>
-                  <button
-                    onClick={() => {
-                      edit({
-                        ...q,
-                        classIds: q.classIds.filter((id) => data.classes.some((c) => c.id === id))
-                      });
-                      window.scrollTo(0, 0);
-                    }}
-                  >
-                    Modifier
-                  </button>
-                </div>
-                <div className="chips">
-                  <span>{q.questions.length} question(s)</span>
-                  <span>{q.singleAttempt ? 'Accès unique' : 'Tentatives libres'}</span>
-                  <span>{q.allowReview ? 'Corrigé disponible' : 'Sans corrigé final'}</span>
-                  <span>{q.immediate ? 'Correction immédiate' : 'Sans correction immédiate'}</span>
-                  <span>{q.showScore ? 'Note visible' : 'Note masquée'}</span>
-                </div>
-                <QuickAccess q={q} groups={data.classes} reload={reload} />
-                <details>
-                  <summary>Résultats ({attempts.length})</summary>
-                  {attempts.map((a) => (
-                    <div className="line" key={a.id}>
-                      <span>
-                        {fullName(a.student)} · {new Date(a.finishedAt).toLocaleString('fr-FR')}
-                      </span>
-                      <strong>
-                        {a.score} / {a.total}
-                      </strong>
-                      {duration(a.durationMs)}
-                    </div>
-                  ))}
-                </details>
-              </details>
-            </section>
-          ))}
+            />
+          )}
+          <div className="folder-grid">
+            {folders.map((f) => {
+              const items = groups.get(f.id) ?? [];
+              return (
+                <FolderTile
+                  key={f.id}
+                  folder={f}
+                  reload={reload}
+                  count={items.length}
+                  online={items.filter((q) => q.published).length}
+                  open={() => changeView({ dossier: String(f.id) })}
+                />
+              );
+            })}
+          </div>
+          {!folders.length && (
+            <p className="my-4">
+              {status !== 'tous'
+                ? 'Aucun dossier ne correspond au filtre.'
+                : archives
+                  ? 'Aucun dossier archivé.'
+                  : 'Aucun dossier pour le moment.'}
+            </p>
+          )}
+          {!!quizzes.length && <h2 className="mt-6">QCM non classés</h2>}
         </>
       )}
+      {folder && !quizzes.length && (
+        <section>
+          {status === 'tous' ? 'Ce dossier est vide.' : 'Aucun QCM ne correspond au filtre.'}
+        </section>
+      )}
+      <ErrorNotice error={publication.error} />
+      {quizzes.map(({ attempts, completion, ...q }) => (
+        <section className="compact quiz-item" key={q.id}>
+          <div className="line">
+            <div>
+              <h2>{q.title}</h2>
+              <small>
+                {q.classIds.length} classe{q.classIds.length !== 1 ? 's' : ''} ·{' '}
+                {q.questions.length} question{q.questions.length !== 1 ? 's' : ''}
+              </small>
+            </div>
+            <span className={q.published ? 'badge live' : 'badge'}>
+              {q.published ? '● EN LIGNE' : 'HORS LIGNE'}
+            </span>
+          </div>
+          <div className="quiz-controls">
+            <div className="quiz-completion">
+              <div className="line">
+                <small>Terminé</small>
+                <strong>
+                  {completion.total
+                    ? completion.completed +
+                      ' / ' +
+                      completion.total +
+                      ' ' +
+                      (completion.total === 1 ? 'élève' : 'élèves')
+                    : 'Aucun élève'}
+                </strong>
+              </div>
+              <progress
+                aria-label={'Élèves ayant terminé ' + q.title}
+                max={completion.total || 1}
+                value={completion.completed}
+              />
+            </div>
+            <div className="actions">
+              <button
+                className="primary"
+                disabled={publication.isPending}
+                onClick={() => publication.mutate(q)}
+              >
+                {q.published ? (
+                  <>
+                    <LockClosedIcon />
+                    Verrouiller
+                  </>
+                ) : (
+                  <>
+                    <LockOpenIcon />
+                    Mettre en ligne
+                  </>
+                )}
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  edit(q);
+                  window.scrollTo(0, 0);
+                }}
+              >
+                <PencilSquareIcon />
+                Modifier
+              </button>
+            </div>
+          </div>
+          <details>
+            <summary>Paramètres, accès et résultats ({attempts.length})</summary>
+            <div className="chips">
+              <span>{q.questions.length} question(s)</span>
+              <span>{q.singleAttempt ? 'Accès unique' : 'Tentatives libres'}</span>
+              <span>{q.allowReview ? 'Corrigé disponible' : 'Sans corrigé final'}</span>
+              <span>{q.immediate ? 'Correction immédiate' : 'Sans correction immédiate'}</span>
+              <span>{q.showScore ? 'Note visible' : 'Note masquée'}</span>
+            </div>
+            <QuickAccess q={q} groups={data.classes} reload={reload} />
+            <details>
+              <summary>Résultats ({attempts.length})</summary>
+              {attempts.map((a) => (
+                <div className="line" key={a.id}>
+                  <span>
+                    {fullName(a.student)} · {new Date(a.finishedAt).toLocaleString('fr-FR')}
+                  </span>
+                  <strong>
+                    {a.score} / {a.total}
+                  </strong>
+                  {duration(a.durationMs)}
+                </div>
+              ))}
+            </details>
+          </details>
+        </section>
+      ))}
     </main>
   );
 }
-
 type Available = Pick<
   Draft,
   'title' | 'description' | 'immediate' | 'showScore' | 'allowReview' | 'singleAttempt'
