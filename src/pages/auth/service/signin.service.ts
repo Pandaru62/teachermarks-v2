@@ -24,7 +24,7 @@ export function useLoginPageService() {
   const mutation = useMutation({
     mutationFn: async (values: LoginFormValues) => {
       const dataToSubmit = {
-        email: values.email,
+        email: values.email.trim(),
         password: values.password,
       };
       const response = await signin(dataToSubmit);
@@ -49,11 +49,9 @@ export function useLoginPageService() {
     },
     validationSchema: Yup.object({
       email: Yup.string()
-        .email("Format d'email invalide")
-        .matches(/\.[A-Za-z]{2,}$/, "Le domaine de l'email est invalide")
+        .trim()
         .required("Requis"),
       password: Yup.string()
-        .min(8, "Le mot de passe doit contenir au moins 8 caractères")
         .required("Requis"),
     }),
     onSubmit: async (values) => {

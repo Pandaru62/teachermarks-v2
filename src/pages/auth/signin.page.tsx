@@ -31,7 +31,7 @@ import Wrapper from "../../components/ui/wrapper";
                 <TextInput 
                   name="email" 
                   type="text" 
-                  label="Mon adresse e-mail"
+                  label="E-mail ou identifiant"
                   onChange={formik.handleChange}
                   value={formik.values.email}
                 />

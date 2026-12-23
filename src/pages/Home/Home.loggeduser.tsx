@@ -50,6 +50,11 @@ export default function HomeLoggedUser() {
                 </Typography>
             </div>
 
+            {currentUser.user?.role !== "ADMIN" && <Link to="/qcm" className="flex items-center justify-between bg-white rounded-2xl shadow-md p-5 text-xl font-semibold">
+                <span>Mes QCM</span><ChevronRightIcon className="w-5 h-5" />
+            </Link>}
+
+            {currentUser.user?.role !== "ADMIN" && <Link className="font-semibold" to="/acces-eleves">Gérer les accès élèves →</Link>}
             {/* Mini cards classes */}
             <Card className="rounded-2xl shadow-md p-5">
                 <div className="flex items-center gap-2 mb-4">

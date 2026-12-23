@@ -1,0 +1,791 @@
+import { useEffect, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate } from 'react-router-dom';
+import api from './api/apiClient';
+import { useAuthStore } from './hooks/useAuthStore';
+import { logOutClearCookies } from './pages/auth/service/auth.service';
+import './Quiz.css';
+
+type Named = { id: number; name: string };
+type Student = { id: number; firstName: string; lastName: string; userId: number | null };
+type Question = {
+  kind: 'choice' | 'boolean' | 'text';
+  prompt: string;
+  points: number;
+  options: string[];
+  correct: string[];
+};
+type Draft = {
+  id?: number;
+  title: string;
+  questions: Question[];
+  published: boolean;
+  showScore: boolean;
+  immediate: boolean;
+  singleAttempt: boolean;
+  allowReview: boolean;
+  classIds: number[];
+  folderId: number | null;
+};
+type Result = {
+  id: number;
+  student: Student;
+  score: string;
+  total: string;
+  durationMs: number;
+  finishedAt: string;
+};
+type Library = { classes: Named[]; folders: Named[]; quizzes: (Draft & { attempts: Result[] })[] };
+const question = (kind: Question['kind'] = 'choice'): Question => ({
+  kind,
+  prompt: '',
+  points: 1,
+  options: kind === 'boolean' ? ['Vrai', 'Faux'] : kind === 'choice' ? ['', ''] : [],
+  correct: []
+});
+const toggle = <T,>(list: T[], v: T) =>
+  list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+const duration = (ms: number) =>
+  Math.floor(ms / 60000) + ' min ' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') + ' s';
+const fullName = (s: Student) => s.firstName + ' ' + s.lastName;
+function ErrorNotice({ error }: { error: unknown }) {
+  const message = (error as { response?: { data?: { message?: string } } })?.response?.data
+    ?.message;
+  return error ? <p role="alert">{message || 'Connexion impossible. Réessayez.'}</p> : null;
+}
+
+function Editor({
+  initial,
+  library,
+  close
+}: {
+  initial: Draft;
+  library: Library;
+  close: () => void;
+}) {
+  const [draft, set] = useState<Draft>(initial);
+  const patch = (change: Partial<Draft>) => set({ ...draft, ...change });
+  const { questions, classIds } = draft;
+  const save = useMutation({ mutationFn: () => api.post('quizzes', draft), onSuccess: close });
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      <div className="line">
+        <h1>{draft.id ? 'Modifier le QCM' : 'Nouveau QCM'}</h1>
+        <button type="button" onClick={close}>
+          Annuler
+        </button>
+      </div>
+      <section>
+        <label>
+          Titre
+          <input
+            required
+            maxLength={191}
+            value={draft.title}
+            onChange={(e) => patch({ title: e.target.value })}
+          />
+        </label>
+        <label>
+          Dossier
+          <select
+            value={draft.folderId ?? ''}
+            onChange={(e) => patch({ folderId: Number(e.target.value) || null })}
+          >
+            <option value="">Sans dossier</option>
+            {library.folders.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+      {questions.map((q, i) => {
+        const change = (changes: Partial<Question>) =>
+          patch({ questions: questions.map((v, j) => (i === j ? { ...v, ...changes } : v)) });
+        return (
+          <section key={i}>
+            <div className="line">
+              <h2>Question {i + 1}</h2>
+              {questions.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => patch({ questions: questions.filter((_, j) => i !== j) })}
+                >
+                  Supprimer
+                </button>
+              )}
+            </div>
+            <textarea
+              aria-label="Énoncé"
+              required
+              placeholder="Énoncé de la question"
+              value={q.prompt}
+              onChange={(e) => change({ prompt: e.target.value })}
+            />
+            <div className="line">
+              <select
+                aria-label="Type de question"
+                value={q.kind}
+                onChange={(e) =>
+                  change({
+                    ...question(e.target.value as Question['kind']),
+                    prompt: q.prompt,
+                    points: q.points
+                  })
+                }
+              >
+                <option value="choice">Choix multiple</option>
+                <option value="boolean">Vrai / Faux</option>
+                <option value="text">Réponse courte</option>
+              </select>
+              <label>
+                Points{' '}
+                <input
+                  required
+                  type="number"
+                  min=".01"
+                  step=".01"
+                  value={q.points || ''}
+                  onChange={(e) => change({ points: Number(e.target.value) })}
+                />
+              </label>
+            </div>
+            {q.kind === 'text' ? (
+              <label>
+                Réponse attendue (majuscules ignorées)
+                <input
+                  required
+                  value={q.correct[0] ?? ''}
+                  onChange={(e) => change({ correct: [e.target.value] })}
+                />
+              </label>
+            ) : (
+              <>
+                <p>
+                  Cochez {q.kind === 'boolean' ? 'la bonne réponse' : 'la ou les bonnes réponses'}.
+                </p>
+                {q.options.map((v, j) => (
+                  <div className="line" key={j}>
+                    <input
+                      aria-label={'Bonne réponse ' + (j + 1)}
+                      type={q.kind === 'boolean' ? 'radio' : 'checkbox'}
+                      name={'correct' + i}
+                      disabled={!v.trim()}
+                      checked={q.correct.includes(v)}
+                      onChange={() =>
+                        change({ correct: q.kind === 'boolean' ? [v] : toggle(q.correct, v) })
+                      }
+                    />
+                    {q.kind === 'boolean' ? (
+                      <span>{v}</span>
+                    ) : (
+                      <>
+                        <input
+                          required
+                          aria-label={'Réponse ' + (j + 1)}
+                          placeholder={'Réponse ' + (j + 1)}
+                          value={v}
+                          onChange={(e) =>
+                            change({
+                              options: q.options.map((o, k) => (k === j ? e.target.value : o)),
+                              correct: q.correct.flatMap((c) =>
+                                c !== v ? [c] : e.target.value.trim() ? [e.target.value] : []
+                              )
+                            })
+                          }
+                        />
+                        {q.options.length > 2 && (
+                          <button
+                            type="button"
+                            aria-label="Retirer ce choix"
+                            onClick={() =>
+                              change({
+                                options: q.options.filter((_, k) => j !== k),
+                                correct: q.correct.filter((c) => c !== v)
+                              })
+                            }
+                          >
+                            ×
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                ))}
+                {q.kind === 'choice' && (
+                  <button type="button" onClick={() => change({ options: [...q.options, ''] })}>
+                    + Ajouter un choix
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+        );
+      })}
+      <button type="button" onClick={() => patch({ questions: [...questions, question()] })}>
+        + Ajouter une question
+      </button>
+      <section>
+        <h2>Diffusion et correction</h2>
+        {(
+          [
+            ['showScore', 'Afficher la note finale'],
+            ['singleAttempt', 'Accès unique (une seule tentative terminée)'],
+            ['allowReview', 'Donner accès au corrigé après la remise'],
+            ['immediate', 'Corriger après chaque réponse'],
+            ['published', 'Mettre en ligne dès l’enregistrement']
+          ] as const
+        ).map(([field, text]) => (
+          <label key={field}>
+            <input
+              type="checkbox"
+              checked={draft[field]}
+              onChange={() => patch({ [field]: !draft[field] })}
+            />
+            {text}
+          </label>
+        ))}
+        <h3>Classes autorisées</h3>
+        {library.classes.map((c) => (
+          <label key={c.id}>
+            <input
+              type="checkbox"
+              checked={classIds.includes(c.id)}
+              onChange={() => patch({ classIds: toggle(classIds, c.id) })}
+            />
+            {c.name}
+          </label>
+        ))}
+        {!classIds.length && <p>Sans classe sélectionnée, aucun élève ne verra ce QCM.</p>}
+        <ErrorNotice error={save.error} />
+        <div className="line">
+          <strong>
+            Total de {Number(questions.reduce((n, q) => n + q.points, 0).toFixed(2))} pts
+          </strong>
+          <button className="primary" disabled={save.isPending}>
+            Enregistrer
+          </button>
+        </div>
+      </section>
+    </form>
+  );
+}
+
+function QuickAccess({
+  q,
+  groups,
+  reload
+}: {
+  q: Draft;
+  groups: Named[];
+  reload: () => Promise<void>;
+}) {
+  const access = useMutation({
+    mutationFn: (classId: number) =>
+      api.post('quizzes/' + q.id + '/access', { classId, enabled: !q.classIds.includes(classId) }),
+    onSuccess: reload
+  });
+  return (
+    <div>
+      <h3>Accès des classes</h3>
+      <div className="chips">
+        {groups.map((c) => (
+          <button
+            type="button"
+            key={c.id}
+            aria-pressed={q.classIds.includes(c.id)}
+            disabled={access.isPending}
+            onClick={() => access.mutate(c.id)}
+          >
+            {q.classIds.includes(c.id) ? '✓ ' : '+ '}
+            {c.name}
+          </button>
+        ))}
+      </div>
+      <small>
+        {q.published
+          ? 'Cliquez sur une classe pour ouvrir ou retirer son accès.'
+          : 'Les classes sélectionnées auront accès au QCM dès sa publication.'}
+      </small>
+      <ErrorNotice error={access.error} />
+    </div>
+  );
+}
+
+export function TeacherQuizzes() {
+  const user = useAuthStore((s) => s.user);
+  const [folder, filter] = useState(-1);
+  const [name, rename] = useState('');
+  const [draft, edit] = useState<Draft>();
+  const { data, error, refetch } = useQuery({
+    queryKey: ['quizzes', user?.id],
+    queryFn: async () => (await api.get<Library>('quizzes')).data
+  });
+  const reload = async () => {
+    await refetch();
+  };
+  const create = useMutation({
+    mutationFn: () => api.post('quizzes/folders', { name }),
+    onSuccess: () => {
+      rename('');
+      reload();
+    }
+  });
+  if (!data)
+    return <main className="quiz">{error ? <ErrorNotice error={error} /> : 'Chargement…'}</main>;
+  const quizzes = data.quizzes.filter((q) => folder === -1 || (q.folderId ?? 0) === folder);
+  return (
+    <main className="quiz">
+      {draft ? (
+        <Editor
+          library={data}
+          initial={draft}
+          close={() => {
+            edit(undefined);
+            reload();
+            window.scrollTo(0, 0);
+          }}
+        />
+      ) : (
+        <>
+          <Link to="/">← Accueil</Link>
+          <div className="line">
+            <h1>Mes QCM</h1>
+            <button
+              className="primary"
+              onClick={() =>
+                edit({
+                  title: '',
+                  folderId: folder > 0 ? folder : null,
+                  classIds: [],
+                  published: false,
+                  singleAttempt: true,
+                  allowReview: false,
+                  immediate: false,
+                  showScore: true,
+                  questions: [question()]
+                })
+              }
+            >
+              + Nouveau QCM
+            </button>
+          </div>
+          <section>
+            <select
+              aria-label="Filtrer par dossier"
+              value={folder}
+              onChange={(e) => filter(Number(e.target.value))}
+            >
+              <option value={-1}>Tous les dossiers</option>
+              <option value={0}>Sans dossier</option>
+              {data.folders.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+            <form
+              className="line"
+              onSubmit={(e) => {
+                e.preventDefault();
+                create.mutate();
+              }}
+            >
+              <input
+                required
+                placeholder="Nom du dossier"
+                maxLength={191}
+                value={name}
+                onChange={(e) => rename(e.target.value)}
+              />
+              <button disabled={create.isPending}>Créer un dossier</button>
+            </form>
+            <ErrorNotice error={create.error} />
+          </section>
+          {!quizzes.length && <section>Aucun QCM dans cette sélection.</section>}
+          {quizzes.map(({ attempts, ...q }) => (
+            <section key={q.id}>
+              <small>
+                <span className={q.published ? 'badge live' : 'badge'}>
+                  {q.published ? '● EN LIGNE' : 'BROUILLON'}
+                </span>{' '}
+                · {data.folders.find((f) => f.id === q.folderId)?.name ?? 'Sans dossier'}
+              </small>
+              <div className="line">
+                <h2>{q.title}</h2>
+                <button
+                  onClick={() => {
+                    edit({
+                      ...q,
+                      classIds: q.classIds.filter((id) => data.classes.some((c) => c.id === id))
+                    });
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  Modifier
+                </button>
+              </div>
+              <div className="chips">
+                <span>{q.questions.length} question(s)</span>
+                <span>{q.singleAttempt ? 'Accès unique' : 'Tentatives libres'}</span>
+                <span>{q.allowReview ? 'Corrigé disponible' : 'Sans corrigé final'}</span>
+                <span>{q.immediate ? 'Correction immédiate' : 'Sans correction immédiate'}</span>
+                <span>{q.showScore ? 'Note visible' : 'Note masquée'}</span>
+              </div>
+              <QuickAccess q={q} groups={data.classes} reload={reload} />
+              <details>
+                <summary>Résultats ({attempts.length})</summary>
+                {attempts.map((a) => (
+                  <div className="line" key={a.id}>
+                    <span>
+                      {fullName(a.student)} · {new Date(a.finishedAt).toLocaleString('fr-FR')}
+                    </span>
+                    <strong>
+                      {a.score} / {a.total}
+                    </strong>
+                    {duration(a.durationMs)}
+                  </div>
+                ))}
+              </details>
+            </section>
+          ))}
+        </>
+      )}
+    </main>
+  );
+}
+
+type Available = Pick<
+  Draft,
+  'title' | 'immediate' | 'showScore' | 'allowReview' | 'singleAttempt'
+> & {
+  completed: boolean;
+  locked: boolean;
+  progress: { position: number; durationMs: number } | null;
+  score?: number;
+  total?: number;
+  id: number;
+  teacher: { firstname: string; lastname: string };
+};
+type Session = {
+  position: number;
+  durationMs: number;
+  id: number;
+  title: string;
+  questions: Omit<Question, 'correct'>[];
+};
+type Feedback = {
+  done: boolean;
+  durationMs: number | null;
+  correct?: boolean;
+  expected?: string[];
+  score?: number;
+  total?: number;
+};
+
+function Attempt({ session, finish }: { session: Session; finish: () => void }) {
+  const [position, next] = useState(session.position);
+  const key = 'quiz-draft-' + session.id + '-' + position;
+  const clockUrl = 'quizzes/attempts/' + session.id + '/clock';
+  const [answer, set] = useState<string[]>(() => JSON.parse(sessionStorage.getItem(key) ?? '[]'));
+  useEffect(() => {
+    if (answer.length) sessionStorage.setItem(key, JSON.stringify(answer));
+    else sessionStorage.removeItem(key);
+  }, [key, answer]);
+  const pause = useMutation({
+    mutationFn: () => api.post(clockUrl, { pause: true }),
+    onSuccess: finish
+  });
+  const [started] = useState(Date.now);
+  const [elapsed, tick] = useState(session.durationMs);
+  const q = session.questions[position];
+  const advance = () => {
+    next(position + 1);
+    set([]);
+    submit.reset();
+  };
+  const submit = useMutation({
+    mutationFn: async () =>
+      (await api.post<Feedback>('quizzes/attempts/' + session.id, { position, answer })).data,
+    onSuccess: (result) => {
+      sessionStorage.removeItem(key);
+      if (!result.done && result.correct === undefined) advance();
+    }
+  });
+  const result = submit.data;
+  useEffect(() => {
+    if (result?.done) return;
+    const timer = setInterval(() => tick(session.durationMs + Date.now() - started), 1000);
+    const beat = setInterval(() => {
+      void api
+        .post(clockUrl, { pause: false })
+        .then((r) => {
+          if (r.data.paused) finish();
+        })
+        .catch(() => {});
+    }, 10000);
+    const hide = () => {
+      if (!document.hidden) return;
+      const token = useAuthStore.getState().accessToken;
+      void fetch(api.getUri({ url: clockUrl }), {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ pause: true })
+      }).catch(() => {});
+      finish();
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      clearInterval(timer);
+      clearInterval(beat);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [started, result?.done, session.durationMs, clockUrl, finish]);
+  return (
+    <>
+      <h1>{session.title}</h1>
+      <div className="line">
+        <strong>
+          Question {position + 1} sur {session.questions.length}
+        </strong>
+        <span>{duration(result?.done ? (result.durationMs ?? elapsed) : elapsed)}</span>
+        {!result?.done && (
+          <button disabled={pause.isPending || submit.isPending} onClick={() => pause.mutate()}>
+            Pause et retour
+          </button>
+        )}
+        <ErrorNotice error={pause.error} />
+      </div>
+      <progress value={position + (result ? 1 : 0)} max={session.questions.length} />
+      <section>
+        <small>{q.points} pt(s)</small>
+        <h2 className="whitespace-pre-wrap">{q.prompt}</h2>
+        <fieldset disabled={pause.isPending || submit.isPending || !!result} className="grid gap-3">
+          {q.kind === 'text' ? (
+            <input
+              aria-label="Votre réponse"
+              placeholder="Votre réponse"
+              value={answer[0] ?? ''}
+              onChange={(e) => set([e.target.value])}
+            />
+          ) : (
+            <>
+              {q.kind === 'choice' && <p>Une ou plusieurs réponses possibles.</p>}
+              {q.options.map((v) => (
+                <label key={v} className="option">
+                  <input
+                    name="answer"
+                    type={q.kind === 'boolean' ? 'radio' : 'checkbox'}
+                    checked={answer.includes(v)}
+                    onChange={() => set(q.kind === 'boolean' ? [v] : toggle(answer, v))}
+                  />
+                  {v}
+                </label>
+              ))}
+            </>
+          )}
+        </fieldset>
+        <ErrorNotice error={submit.error} />
+        {!result && (
+          <button
+            className="primary"
+            disabled={pause.isPending || !answer[0]?.trim() || submit.isPending}
+            onClick={() => submit.mutate()}
+          >
+            Valider ma réponse
+          </button>
+        )}
+        {result?.correct !== undefined && (
+          <div role="status">
+            {result.correct ? (
+              <strong>Bonne réponse !</strong>
+            ) : (
+              <>
+                <strong>Réponse incorrecte</strong>
+                <p>Réponse attendue — {result.expected?.join(' · ')}</p>
+              </>
+            )}
+          </div>
+        )}
+        {result &&
+          (result.done ? (
+            <>
+              <h2>QCM terminé</h2>
+              {result.score !== undefined && (
+                <strong>
+                  Votre note — {result.score} / {result.total}
+                </strong>
+              )}
+              <p>Vos réponses ont été enregistrées.</p>
+              <button onClick={finish}>Retour aux QCM</button>
+            </>
+          ) : (
+            <button className="primary" onClick={advance}>
+              Question suivante
+            </button>
+          ))}
+      </section>
+    </>
+  );
+}
+
+type Review = {
+  title: string;
+  questions: { prompt: string; answer: string[]; expected: string[]; correct: boolean }[];
+};
+function Correction({ value, close }: { value: Review; close: () => void }) {
+  return (
+    <>
+      <button onClick={close}>← Retour aux QCM</button>
+      <h1>Corrigé · {value.title}</h1>
+      <p>Dernière tentative terminée</p>
+      {value.questions.map((q, i) => (
+        <section key={i}>
+          <div>
+            <span className={q.correct ? 'badge live' : 'badge'}>
+              {q.correct ? 'Bonne réponse' : 'Réponse incorrecte'}
+            </span>
+          </div>
+          <h2>
+            {i + 1}. {q.prompt}
+          </h2>
+          <h3>Votre réponse</h3>
+          <p>{q.answer.join(' · ')}</p>
+          <h3>Réponse attendue</h3>
+          <p>{q.expected.join(' · ')}</p>
+        </section>
+      ))}
+    </>
+  );
+}
+export function StudentQuizzes() {
+  const review = useMutation({
+    mutationFn: async (id: number) => (await api.get<Review>('quizzes/' + id + '/review')).data
+  });
+  const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const { data, error, refetch } = useQuery({
+    queryKey: ['available', user?.id],
+    queryFn: async () => (await api.get<Available[]>('quizzes/available')).data
+  });
+  const start = useMutation({
+    mutationFn: async (id: number) => (await api.post<Session>('quizzes/' + id + '/start')).data
+  });
+  const disconnect = useMutation({
+    mutationFn: logOutClearCookies,
+    onSettled: () => {
+      client.clear();
+      logout();
+      void navigate('/signin', { replace: true });
+    }
+  });
+  return (
+    <main className="quiz">
+      <div className="line">
+        <strong>Espace élève · {user?.firstname}</strong>
+        <button
+          disabled={disconnect.isPending}
+          onClick={async () => {
+            if (start.data)
+              await api
+                .post('quizzes/attempts/' + start.data.id + '/clock', { pause: true })
+                .catch(() => {});
+            disconnect.mutate();
+          }}
+        >
+          Déconnexion
+        </button>
+      </div>
+      {review.data ? (
+        <Correction
+          value={review.data}
+          close={() => {
+            review.reset();
+            void refetch();
+          }}
+        />
+      ) : start.data ? (
+        <Attempt
+          session={start.data}
+          finish={() => {
+            start.reset();
+            void refetch();
+          }}
+        />
+      ) : (
+        <>
+          <h1>Mes QCM</h1>
+          <ErrorNotice error={error || start.error || review.error} />
+          {!data && !error && <p>Chargement…</p>}
+          {data?.length === 0 && (
+            <section>Aucun QCM disponible pour vos classes pour le moment.</section>
+          )}
+          {data?.map((q) => (
+            <section key={q.id}>
+              <small>
+                {q.teacher.firstname} {q.teacher.lastname}
+              </small>
+              <div className="line">
+                <h2>{q.title}</h2>
+                {q.progress ? (
+                  <span className="badge">En pause</span>
+                ) : q.completed ? (
+                  <span className="badge live">Terminé</span>
+                ) : (
+                  <span className="badge">À faire</span>
+                )}
+              </div>
+              {q.progress && (
+                <p>
+                  Reprise à la question {q.progress.position + 1} ·{' '}
+                  {duration(q.progress.durationMs)}
+                </p>
+              )}
+              {q.score !== undefined && (
+                <strong>
+                  Dernière note · {q.score} / {q.total}
+                </strong>
+              )}
+              <p>{q.singleAttempt ? 'Accès unique' : 'Tentatives libres'}</p>
+              <p>
+                {q.immediate ? 'Correction après chaque réponse' : 'Sans correction immédiate'} ·{' '}
+                {q.showScore ? 'Note en fin de QCM' : 'Note non affichée'}
+              </p>
+              <div className="line">
+                {!q.locked && (
+                  <button
+                    className="primary"
+                    disabled={start.isPending || review.isPending}
+                    onClick={() => start.mutate(q.id)}
+                  >
+                    {q.progress
+                      ? 'Reprendre'
+                      : q.completed
+                        ? 'Refaire le QCM'
+                        : 'Commencer le QCM chronométré'}
+                  </button>
+                )}
+                {q.completed && q.allowReview && (
+                  <button
+                    disabled={start.isPending || review.isPending}
+                    onClick={() => review.mutate(q.id)}
+                  >
+                    Voir le corrigé
+                  </button>
+                )}
+              </div>
+            </section>
+          ))}
+        </>
+      )}
+    </main>
+  );
+}

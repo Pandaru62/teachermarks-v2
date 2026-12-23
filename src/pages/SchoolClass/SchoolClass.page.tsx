@@ -1,3 +1,4 @@
+import {Link} from "react-router-dom";
 import Wrapper from "../../components/ui/wrapper";
 import DefaultLinkButton from "../../components/ui/defaultLinkButton";
 import useSchoolClassesQueries from "../../hooks/schoolClass/useSchoolClassesQueries";
@@ -11,6 +12,7 @@ export default function SchoolClassPage() {
 
     return(
         <Wrapper extraClass="flex flex-col gap-5">
+            <Link className="self-start rounded-xl bg-white px-5 py-3 shadow font-semibold" to="/acces-eleves">Gérer les accès élèves →</Link>
 
             <div className="flex flex-col sm:flex-row justify-between sm:items-center bg-test-100/10 border border-test-100/15 rounded-2xl px-5 py-4">
                 <div className="flex items-center gap-3">

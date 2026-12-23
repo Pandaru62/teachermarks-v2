@@ -22,5 +22,5 @@ export async function signup(data: SignUpFormValues) {
 }
 
 export async function logOutClearCookies() {
-  // À implémenter lorsque la route de déconnexion du backend sera définie.
+  await apiClient.delete("auth/logout");
 }

@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import { TrimesterEnum } from "../interfaces/test.interface";
 
 export type UserWithoutPassword = {
+  role?: "STUDENT" | "TEACHER" | "ADMIN";
   email: string;
   firstname: string;
   id: number;

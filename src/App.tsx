@@ -27,7 +27,13 @@ import MainContainer from './components/ui/MainContainer'
 import BottomNav from './components/ui/footer/BottomNav'
 import { ToastProvider } from './contexts/ToastContext'
 
+import { useAuthStore } from './hooks/useAuthStore'
+import { TeacherQuizzes, StudentQuizzes } from './Quiz'
+
+import StudentAccounts from './StudentAccounts'
 function App() {
+  const user = useAuthStore(state => state.user)
+  if (user?.role === 'STUDENT') return <StudentQuizzes key={user.id} />
 
   return (
     <>
@@ -37,6 +43,8 @@ function App() {
           <Routes>
 
             <Route element={<PrivateRoute />} >
+              <Route path="/acces-eleves" element={<StudentAccounts />} />
+              <Route path="/qcm" element={<TeacherQuizzes />} />
               <Route path="/tests" element={<TestsPage />} />
               <Route path="/tests/new" element={<TestAddPage />} />
               <Route path="/tests/:id" element={<TestDetailsPage />} />
