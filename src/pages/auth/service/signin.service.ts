@@ -35,7 +35,7 @@ export function useLoginPageService() {
     },
     onSuccess: (data: { user: UserWithoutPassword; accessToken: string }) => {
       useAuthStore.getState().login(data.user, data.accessToken);
-      void navigate("/");
+      void navigate(data.user.role==="STUDENT" ? (data.user.is_first_visit?"/profile?bienvenue=1":"/qcm") : "/", {replace:true});
     },
     onError: async (error: unknown) => {
       showToast(await getApiErrorMessage(error), "error");

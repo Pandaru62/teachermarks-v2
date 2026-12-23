@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState, useRef } from 'react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from './api/apiClient';
 import { useAuthStore } from './hooks/useAuthStore';
-import { logOutClearCookies } from './pages/auth/service/auth.service';
+
 import './Quiz.css';
 
 type Named = { id: number; name: string };
@@ -550,6 +550,23 @@ function Attempt({ session, finish }: { session: Session; finish: () => void }) 
     }
   });
   const result = submit.data;
+  // Différer la pause pour ignorer le remontage immédiat de React StrictMode.
+  const leaving = useRef<number>();
+  useEffect(() => {
+    window.clearTimeout(leaving.current);
+    if (result?.done) return;
+    const token = useAuthStore.getState().accessToken;
+    return () => {
+      leaving.current = window.setTimeout(() => {
+        void fetch(api.getUri({ url: clockUrl }), {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ pause: true })
+        }).catch(() => {});
+      }, 0);
+    };
+  }, [clockUrl, result?.done]);
   useEffect(() => {
     if (result?.done) return;
     const timer = setInterval(() => tick(session.durationMs + Date.now() - started), 1000);
@@ -671,12 +688,20 @@ type Review = {
   title: string;
   questions: { prompt: string; answer: string[]; expected: string[]; correct: boolean }[];
 };
-function Correction({ value, close }: { value: Review; close: () => void }) {
+function Correction({
+  value,
+  close,
+  history = false
+}: {
+  value: Review;
+  close: () => void;
+  history?: boolean;
+}) {
   return (
     <>
-      <button onClick={close}>← Retour aux QCM</button>
+      <button onClick={close}>← Retour aux {history ? 'résultats' : 'quiz'}</button>
       <h1>Corrigé · {value.title}</h1>
-      <p>Dernière tentative terminée</p>
+      {!history && <p>Dernière tentative terminée</p>}
       {value.questions.map((q, i) => (
         <section key={i}>
           <div>
@@ -696,7 +721,7 @@ function Correction({ value, close }: { value: Review; close: () => void }) {
     </>
   );
 }
-function StudentPassword({ close }: { close: () => void }) {
+function StudentPassword({ close }: { close: (saved: boolean) => void }) {
   const { user, setUser } = useAuthStore();
   const [current, old] = useState(''),
     [password, change] = useState(''),
@@ -705,7 +730,7 @@ function StudentPassword({ close }: { close: () => void }) {
     mutationFn: () => api.post('student-accounts/password', { current, password }),
     onSuccess: () => {
       if (user) setUser({ ...user, is_first_visit: false });
-      close();
+      close(true);
     }
   });
   return (
@@ -760,7 +785,7 @@ function StudentPassword({ close }: { close: () => void }) {
         )}
         <ErrorNotice error={save.error} />
         <div className="line">
-          <button type="button" disabled={save.isPending} onClick={close}>
+          <button type="button" disabled={save.isPending} onClick={() => close(false)}>
             {user?.is_first_visit ? 'Plus tard' : 'Annuler'}
           </button>
           <button className="primary" disabled={save.isPending || password !== confirmation}>
@@ -826,12 +851,10 @@ export function StudentQuizzes() {
   const review = useMutation({
     mutationFn: async (id: number) => (await api.get<Review>('quizzes/' + id + '/review')).data
   });
-  const { user, logout } = useAuthStore();
-  const [password, showPassword] = useState(!!user?.is_first_visit);
+  const user = useAuthStore((s) => s.user);
   const [selected, choose] = useState<number>();
   const [theme, filter] = useState(-1);
-  const navigate = useNavigate();
-  const client = useQueryClient();
+
   const { data, error, refetch } = useQuery({
     queryKey: ['available', user?.id],
     queryFn: async () => (await api.get<Available[]>('quizzes/available')).data
@@ -847,34 +870,9 @@ export function StudentQuizzes() {
     onSuccess: () => choose(undefined),
     mutationFn: async (id: number) => (await api.post<Session>('quizzes/' + id + '/start')).data
   });
-  const disconnect = useMutation({
-    mutationFn: logOutClearCookies,
-    onSettled: () => {
-      client.clear();
-      logout();
-      void navigate('/signin', { replace: true });
-    }
-  });
   return (
     <main className="quiz">
-      <div className="line">
-        <strong>Espace élève · {user?.firstname}</strong>
-        <button
-          disabled={disconnect.isPending}
-          onClick={async () => {
-            if (start.data)
-              await api
-                .post('quizzes/attempts/' + start.data.id + '/clock', { pause: true })
-                .catch(() => {});
-            disconnect.mutate();
-          }}
-        >
-          Déconnexion
-        </button>
-      </div>
-      {password ? (
-        <StudentPassword close={() => showPassword(false)} />
-      ) : intro ? (
+      {intro ? (
         <Briefing
           q={intro}
           busy={start.isPending}
@@ -904,8 +902,7 @@ export function StudentQuizzes() {
       ) : (
         <>
           <div className="line">
-            <h1>Mes QCM</h1>
-            <button onClick={() => showPassword(true)}>Mot de passe</button>
+            <h1>Mes quiz</h1>
           </div>
           <ErrorNotice error={error || review.error} />
           {!data && !error && <p>Chargement…</p>}
@@ -990,6 +987,129 @@ export function StudentQuizzes() {
               </div>
             ))}
         </>
+      )}
+    </main>
+  );
+}
+
+type PastAttempt = {
+  id: number;
+  quizId: number;
+  title: string;
+  finishedAt: string;
+  durationMs: number;
+  allowReview: boolean;
+  score?: number;
+  total?: number;
+};
+
+export function StudentResults() {
+  const id = useAuthStore((s) => s.user?.id);
+  const { data, error, isPending } = useQuery({
+    queryKey: ['results', id],
+    queryFn: async () => (await api.get<PastAttempt[]>('quizzes/results')).data
+  });
+  const review = useMutation({
+    mutationFn: async (a: PastAttempt) =>
+      (await api.get<Review>('quizzes/' + a.quizId + '/review/' + a.id)).data
+  });
+  return (
+    <main className="quiz">
+      {review.data ? (
+        <Correction history value={review.data} close={() => review.reset()} />
+      ) : (
+        <>
+          <h1>Mes résultats</h1>
+          <p>Retrouve tes tentatives terminées, de la plus récente à la plus ancienne.</p>
+          <ErrorNotice error={error || review.error} />
+          {isPending && <p>Chargement…</p>}
+          {data?.length === 0 && (
+            <section>
+              <p>Aucun quiz terminé pour le moment.</p>
+              <Link className="font-bold text-test-100" to="/qcm">
+                Voir mes quiz →
+              </Link>
+            </section>
+          )}
+          {data?.map((a) => (
+            <section className="compact" key={a.id}>
+              <div className="line">
+                <h2>{a.title}</h2>
+                <strong className="badge">
+                  {a.score === undefined ? 'Note masquée' : a.score + ' / ' + a.total}
+                </strong>
+              </div>
+              <div className="line">
+                <small>
+                  <time dateTime={a.finishedAt}>
+                    {new Date(a.finishedAt).toLocaleString('fr-FR', {
+                      dateStyle: 'long',
+                      timeStyle: 'short'
+                    })}
+                  </time>{' '}
+                  · {duration(a.durationMs)}
+                </small>
+                {a.allowReview && (
+                  <button disabled={review.isPending} onClick={() => review.mutate(a)}>
+                    Voir le corrigé
+                  </button>
+                )}
+              </div>
+            </section>
+          ))}
+        </>
+      )}
+    </main>
+  );
+}
+
+type Profile = { firstName: string; lastName: string; login: string; classes: string[] };
+export function StudentProfile() {
+  const id = useAuthStore((s) => s.user?.id);
+  const [params] = useSearchParams();
+  const welcome = params.has('bienvenue');
+  const navigate = useNavigate();
+  const [editing, edit] = useState(welcome);
+  const [saved, success] = useState(false);
+  const { data, error } = useQuery({
+    queryKey: ['student-profile', id],
+    queryFn: async () => (await api.get<Profile>('student-accounts/me')).data
+  });
+  return (
+    <main className="quiz">
+      <h1>Mon profil</h1>
+      <ErrorNotice error={error} />
+      {data && (
+        <section>
+          <h2>
+            {data.firstName} {data.lastName}
+          </h2>
+          <p>
+            Identifiant · <strong>{data.login}</strong>
+          </p>
+          <p>Classes · {data.classes.join(', ') || 'Aucune classe active'}</p>
+        </section>
+      )}
+      {editing ? (
+        <StudentPassword
+          close={(ok) => {
+            if (welcome && !ok) {
+              navigate('/qcm', { replace: true });
+              return;
+            }
+            edit(false);
+            success(ok);
+            navigate('/profile', { replace: true });
+          }}
+        />
+      ) : (
+        <section>
+          {saved && <p role="status">Ton mot de passe a été modifié.</p>}
+          <button onClick={() => edit(true)}>Modifier mon mot de passe</button>
+          <Link className="text-test-100 font-bold" to="/qcm">
+            Voir mes quiz →
+          </Link>
+        </section>
       )}
     </main>
   );
