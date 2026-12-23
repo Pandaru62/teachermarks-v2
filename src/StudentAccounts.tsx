@@ -115,6 +115,13 @@ export default function StudentAccounts() {
     queryKey: ['student-accounts', user?.id],
     queryFn: async () => (await api.get<Group[]>('student-accounts')).data
   });
+  const bulk = useMutation({
+    mutationFn: async (id: number) =>
+      (await api.post<{ created: number }>('student-accounts/class/' + id)).data,
+    onSuccess: async () => {
+      await refetch();
+    }
+  });
   const current = data?.find((c) => c.id === group) ?? data?.[0];
   return (
     <main className="quiz">
@@ -126,7 +133,14 @@ export default function StudentAccounts() {
           <section>
             <label>
               Classe
-              <select value={current.id} onChange={(e) => select(Number(e.target.value))}>
+              <select
+                value={current.id}
+                disabled={bulk.isPending}
+                onChange={(e) => {
+                  bulk.reset();
+                  select(Number(e.target.value));
+                }}
+              >
                 {data?.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -138,10 +152,28 @@ export default function StudentAccounts() {
               {current.students.filter(({ student }) => student.user).length} compte(s) sur{' '}
               {current.students.length} élèves
             </p>
+            <button
+              className="primary"
+              disabled={bulk.isPending || current.students.every(({ student }) => student.user)}
+              onClick={() => bulk.mutate(current.id)}
+            >
+              {bulk.isPending ? 'Création en cours…' : 'Créer tous les accès manquants'}
+            </button>
+            <small>
+              Seuls les élèves sans compte sont concernés. Identifiant <b>prenom.nom</b>, suivi d'un
+              numéro en cas de doublon. Mot de passe initial <b>nom.prenom</b>, sans numéro.
+              Utilisez des minuscules sans accents, espaces ni tirets.
+            </small>
+            <p>
+              Ce mot de passe est prévisible. Demandez aux élèves de le modifier dès la première
+              connexion.
+            </p>
+            {bulk.data && <p role="status">{bulk.data.created} accès créé(s).</p>}
+            <ErrorNotice error={bulk.error} />
           </section>
           {current.students.map(({ student }) => (
             <Credentials
-              key={current.id + '-' + student.id}
+              key={current.id + '-' + student.id + '-' + !!student.user}
               student={student}
               reload={async () => {
                 await refetch();

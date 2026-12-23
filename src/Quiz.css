@@ -148,3 +148,48 @@
   display: grid;
   gap: 8px;
 }
+.quiz section.compact {
+  padding: 12px 16px;
+  gap: 6px;
+  margin: 9px 0;
+  border-radius: 14px;
+}
+.quiz .compact .line {
+  margin: 0;
+  gap: 6px;
+}
+.quiz .compact button {
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.quiz .compact summary {
+  font-size: 14px;
+  color: #31526b;
+  padding: 4px 0;
+}
+.quiz .compact h2 {
+  font-size: 18px;
+}
+.quiz .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.quiz .instructions {
+  list-style: disc;
+  padding-left: 22px;
+  line-height: 1.9;
+}
+.quiz .theme {
+  margin-top: 24px;
+}
+.quiz .theme .compact .line:has(> div:empty):has(.actions:empty) {
+  display: none;
+}
+.quiz .settings label {
+  margin: 0;
+}
+.quiz .compact progress {
+  height: 12px;
+  margin: 4px 0 10px;
+}

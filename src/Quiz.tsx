@@ -16,6 +16,7 @@ type Question = {
   correct: string[];
 };
 type Draft = {
+  description?: string | null;
   id?: number;
   title: string;
   questions: Question[];
@@ -91,6 +92,15 @@ function Editor({
           />
         </label>
         <label>
+          Description (facultative)
+          <textarea
+            rows={3}
+            value={draft.description ?? ''}
+            onChange={(e) => patch({ description: e.target.value })}
+            placeholder="Consignes, objectifs ou conseils pour les élèves"
+          />
+        </label>
+        <label>
           Dossier
           <select
             value={draft.folderId ?? ''}
@@ -104,6 +114,40 @@ function Editor({
             ))}
           </select>
         </label>
+      </section>
+      <section className="settings">
+        {' '}
+        <h2>Diffusion et correction</h2>
+        {(
+          [
+            ['showScore', 'Afficher la note finale'],
+            ['singleAttempt', 'Accès unique (une seule tentative terminée)'],
+            ['allowReview', 'Donner accès au corrigé après la remise'],
+            ['immediate', 'Corriger après chaque réponse'],
+            ['published', 'Mettre en ligne dès l’enregistrement']
+          ] as const
+        ).map(([field, text]) => (
+          <label key={field}>
+            <input
+              type="checkbox"
+              checked={draft[field]}
+              onChange={() => patch({ [field]: !draft[field] })}
+            />
+            {text}
+          </label>
+        ))}
+        <h3>Classes autorisées</h3>
+        {library.classes.map((c) => (
+          <label key={c.id}>
+            <input
+              type="checkbox"
+              checked={classIds.includes(c.id)}
+              onChange={() => patch({ classIds: toggle(classIds, c.id) })}
+            />
+            {c.name}
+          </label>
+        ))}
+        {!classIds.length && <p>Sans classe sélectionnée, aucun élève ne verra ce QCM.</p>}
       </section>
       {questions.map((q, i) => {
         const change = (changes: Partial<Question>) =>
@@ -232,37 +276,6 @@ function Editor({
         + Ajouter une question
       </button>
       <section>
-        <h2>Diffusion et correction</h2>
-        {(
-          [
-            ['showScore', 'Afficher la note finale'],
-            ['singleAttempt', 'Accès unique (une seule tentative terminée)'],
-            ['allowReview', 'Donner accès au corrigé après la remise'],
-            ['immediate', 'Corriger après chaque réponse'],
-            ['published', 'Mettre en ligne dès l’enregistrement']
-          ] as const
-        ).map(([field, text]) => (
-          <label key={field}>
-            <input
-              type="checkbox"
-              checked={draft[field]}
-              onChange={() => patch({ [field]: !draft[field] })}
-            />
-            {text}
-          </label>
-        ))}
-        <h3>Classes autorisées</h3>
-        {library.classes.map((c) => (
-          <label key={c.id}>
-            <input
-              type="checkbox"
-              checked={classIds.includes(c.id)}
-              onChange={() => patch({ classIds: toggle(classIds, c.id) })}
-            />
-            {c.name}
-          </label>
-        ))}
-        {!classIds.length && <p>Sans classe sélectionnée, aucun élève ne verra ce QCM.</p>}
         <ErrorNotice error={save.error} />
         <div className="line">
           <strong>
@@ -330,6 +343,11 @@ export function TeacherQuizzes() {
   const reload = async () => {
     await refetch();
   };
+  const publication = useMutation({
+    mutationFn: (q: Draft) =>
+      api.post('quizzes/' + q.id + '/publication', { published: !q.published }),
+    onSuccess: reload
+  });
   const create = useMutation({
     mutationFn: () => api.post('quizzes/folders', { name }),
     onSuccess: () => {
@@ -409,49 +427,61 @@ export function TeacherQuizzes() {
             <ErrorNotice error={create.error} />
           </section>
           {!quizzes.length && <section>Aucun QCM dans cette sélection.</section>}
+          <ErrorNotice error={publication.error} />
           {quizzes.map(({ attempts, ...q }) => (
-            <section key={q.id}>
-              <small>
+            <section className="compact" key={q.id}>
+              <div className="line">
+                <div>
+                  <h2>{q.title}</h2>
+                  <small>
+                    {data.folders.find((f) => f.id === q.folderId)?.name ?? 'Sans dossier'} ·{' '}
+                    {q.classIds.length} classe(s)
+                  </small>
+                </div>
                 <span className={q.published ? 'badge live' : 'badge'}>
                   {q.published ? '● EN LIGNE' : 'BROUILLON'}
-                </span>{' '}
-                · {data.folders.find((f) => f.id === q.folderId)?.name ?? 'Sans dossier'}
-              </small>
-              <div className="line">
-                <h2>{q.title}</h2>
-                <button
-                  onClick={() => {
-                    edit({
-                      ...q,
-                      classIds: q.classIds.filter((id) => data.classes.some((c) => c.id === id))
-                    });
-                    window.scrollTo(0, 0);
-                  }}
-                >
-                  Modifier
-                </button>
+                </span>
               </div>
-              <div className="chips">
-                <span>{q.questions.length} question(s)</span>
-                <span>{q.singleAttempt ? 'Accès unique' : 'Tentatives libres'}</span>
-                <span>{q.allowReview ? 'Corrigé disponible' : 'Sans corrigé final'}</span>
-                <span>{q.immediate ? 'Correction immédiate' : 'Sans correction immédiate'}</span>
-                <span>{q.showScore ? 'Note visible' : 'Note masquée'}</span>
-              </div>
-              <QuickAccess q={q} groups={data.classes} reload={reload} />
               <details>
-                <summary>Résultats ({attempts.length})</summary>
-                {attempts.map((a) => (
-                  <div className="line" key={a.id}>
-                    <span>
-                      {fullName(a.student)} · {new Date(a.finishedAt).toLocaleString('fr-FR')}
-                    </span>
-                    <strong>
-                      {a.score} / {a.total}
-                    </strong>
-                    {duration(a.durationMs)}
-                  </div>
-                ))}
+                <summary>Paramètres, accès et résultats ({attempts.length})</summary>
+                <div className="line">
+                  <button disabled={publication.isPending} onClick={() => publication.mutate(q)}>
+                    {q.published ? 'Verrouiller' : 'Mettre en ligne'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      edit({
+                        ...q,
+                        classIds: q.classIds.filter((id) => data.classes.some((c) => c.id === id))
+                      });
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    Modifier
+                  </button>
+                </div>
+                <div className="chips">
+                  <span>{q.questions.length} question(s)</span>
+                  <span>{q.singleAttempt ? 'Accès unique' : 'Tentatives libres'}</span>
+                  <span>{q.allowReview ? 'Corrigé disponible' : 'Sans corrigé final'}</span>
+                  <span>{q.immediate ? 'Correction immédiate' : 'Sans correction immédiate'}</span>
+                  <span>{q.showScore ? 'Note visible' : 'Note masquée'}</span>
+                </div>
+                <QuickAccess q={q} groups={data.classes} reload={reload} />
+                <details>
+                  <summary>Résultats ({attempts.length})</summary>
+                  {attempts.map((a) => (
+                    <div className="line" key={a.id}>
+                      <span>
+                        {fullName(a.student)} · {new Date(a.finishedAt).toLocaleString('fr-FR')}
+                      </span>
+                      <strong>
+                        {a.score} / {a.total}
+                      </strong>
+                      {duration(a.durationMs)}
+                    </div>
+                  ))}
+                </details>
               </details>
             </section>
           ))}
@@ -463,7 +493,7 @@ export function TeacherQuizzes() {
 
 type Available = Pick<
   Draft,
-  'title' | 'immediate' | 'showScore' | 'allowReview' | 'singleAttempt'
+  'title' | 'description' | 'immediate' | 'showScore' | 'allowReview' | 'singleAttempt'
 > & {
   completed: boolean;
   locked: boolean;
@@ -471,7 +501,8 @@ type Available = Pick<
   score?: number;
   total?: number;
   id: number;
-  teacher: { firstname: string; lastname: string };
+  folder: Named | null;
+  finishedAt: string | null;
 };
 type Session = {
   position: number;
@@ -665,18 +696,155 @@ function Correction({ value, close }: { value: Review; close: () => void }) {
     </>
   );
 }
+function StudentPassword({ close }: { close: () => void }) {
+  const { user, setUser } = useAuthStore();
+  const [current, old] = useState(''),
+    [password, change] = useState(''),
+    [confirmation, confirm] = useState('');
+  const save = useMutation({
+    mutationFn: () => api.post('student-accounts/password', { current, password }),
+    onSuccess: () => {
+      if (user) setUser({ ...user, is_first_visit: false });
+      close();
+    }
+  });
+  return (
+    <section>
+      <h2>Personnaliser mon mot de passe</h2>
+      {user?.is_first_visit && (
+        <p>
+          Bienvenue ! Si ton mot de passe reprend ton nom, change-le maintenant pour protéger tes
+          réponses.
+        </p>
+      )}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (password === confirmation) save.mutate();
+        }}
+      >
+        <label>
+          Mot de passe actuel
+          <input
+            type="password"
+            autoComplete="current-password"
+            required
+            value={current}
+            onChange={(e) => old(e.target.value)}
+          />
+        </label>
+        <label>
+          Nouveau mot de passe (8 caractères minimum)
+          <input
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            maxLength={128}
+            value={password}
+            onChange={(e) => change(e.target.value)}
+          />
+        </label>
+        <label>
+          Confirmer le mot de passe
+          <input
+            type="password"
+            autoComplete="new-password"
+            required
+            value={confirmation}
+            onChange={(e) => confirm(e.target.value)}
+          />
+        </label>
+        {confirmation && password !== confirmation && (
+          <p role="alert">Les mots de passe diffèrent.</p>
+        )}
+        <ErrorNotice error={save.error} />
+        <div className="line">
+          <button type="button" disabled={save.isPending} onClick={close}>
+            {user?.is_first_visit ? 'Plus tard' : 'Annuler'}
+          </button>
+          <button className="primary" disabled={save.isPending || password !== confirmation}>
+            Enregistrer
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function Briefing({
+  q,
+  back,
+  begin,
+  busy,
+  error
+}: {
+  q: Available;
+  back: () => void;
+  begin: () => void;
+  busy: boolean;
+  error: unknown;
+}) {
+  return (
+    <section>
+      <small>{q.folder?.name ?? 'Sans thème'}</small>
+      <h1>{q.title}</h1>
+      {q.description && <p className="whitespace-pre-wrap">{q.description}</p>}
+      <ul className="instructions">
+        <li>
+          {q.singleAttempt ? 'Une seule tentative terminée autorisée.' : 'Tu peux refaire ce QCM.'}
+        </li>
+        <li>
+          {q.immediate ? 'Correction après chaque réponse.' : 'Pas de correction pendant le QCM.'}
+        </li>
+        <li>{q.showScore ? 'Note affichée à la fin.' : 'Note masquée.'}</li>
+        <li>{q.allowReview ? 'Corrigé disponible après la remise.' : 'Pas de corrigé final.'}</li>
+      </ul>
+      <p>
+        {q.progress
+          ? 'Reprise à la question ' +
+            (q.progress.position + 1) +
+            ' · ' +
+            duration(q.progress.durationMs)
+          : 'Le chronomètre démarre quand tu cliques sur « Démarrer ».'}{' '}
+        Tu peux faire une pause et reprendre plus tard.
+      </p>
+      <ErrorNotice error={error} />
+      <div className="line">
+        <button disabled={busy} onClick={back}>
+          Retour
+        </button>
+        <button className="primary" disabled={busy} onClick={begin}>
+          {q.progress ? 'Reprendre' : 'Démarrer'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export function StudentQuizzes() {
   const review = useMutation({
     mutationFn: async (id: number) => (await api.get<Review>('quizzes/' + id + '/review')).data
   });
   const { user, logout } = useAuthStore();
+  const [password, showPassword] = useState(!!user?.is_first_visit);
+  const [selected, choose] = useState<number>();
+  const [theme, filter] = useState(-1);
   const navigate = useNavigate();
   const client = useQueryClient();
   const { data, error, refetch } = useQuery({
     queryKey: ['available', user?.id],
     queryFn: async () => (await api.get<Available[]>('quizzes/available')).data
   });
+  const quizzes = data ?? [];
+  const intro = quizzes.find((q) => q.id === selected && !q.locked);
+  const done = quizzes.filter((q) => q.completed).length;
+  const themes = Array.from(
+    new Map(quizzes.map((q) => [q.folder?.id ?? 0, q.folder?.name ?? 'Sans thème'])).entries()
+  ).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+  const activeTheme = themes.some(([id]) => id === theme) ? theme : -1;
   const start = useMutation({
+    onSuccess: () => choose(undefined),
     mutationFn: async (id: number) => (await api.post<Session>('quizzes/' + id + '/start')).data
   });
   const disconnect = useMutation({
@@ -704,7 +872,20 @@ export function StudentQuizzes() {
           Déconnexion
         </button>
       </div>
-      {review.data ? (
+      {password ? (
+        <StudentPassword close={() => showPassword(false)} />
+      ) : intro ? (
+        <Briefing
+          q={intro}
+          busy={start.isPending}
+          error={start.error}
+          back={() => {
+            choose(undefined);
+            start.reset();
+          }}
+          begin={() => start.mutate(intro.id)}
+        />
+      ) : review.data ? (
         <Correction
           value={review.data}
           close={() => {
@@ -722,68 +903,92 @@ export function StudentQuizzes() {
         />
       ) : (
         <>
-          <h1>Mes QCM</h1>
-          <ErrorNotice error={error || start.error || review.error} />
+          <div className="line">
+            <h1>Mes QCM</h1>
+            <button onClick={() => showPassword(true)}>Mot de passe</button>
+          </div>
+          <ErrorNotice error={error || review.error} />
           {!data && !error && <p>Chargement…</p>}
           {data?.length === 0 && (
             <section>Aucun QCM disponible pour vos classes pour le moment.</section>
           )}
-          {data?.map((q) => (
-            <section key={q.id}>
-              <small>
-                {q.teacher.firstname} {q.teacher.lastname}
-              </small>
+          {!!quizzes.length && (
+            <section className="compact">
               <div className="line">
-                <h2>{q.title}</h2>
-                {q.progress ? (
-                  <span className="badge">En pause</span>
-                ) : q.completed ? (
-                  <span className="badge live">Terminé</span>
-                ) : (
-                  <span className="badge">À faire</span>
-                )}
-              </div>
-              {q.progress && (
-                <p>
-                  Reprise à la question {q.progress.position + 1} ·{' '}
-                  {duration(q.progress.durationMs)}
-                </p>
-              )}
-              {q.score !== undefined && (
                 <strong>
-                  Dernière note · {q.score} / {q.total}
+                  {done} / {quizzes.length} QCM terminés
                 </strong>
-              )}
-              <p>{q.singleAttempt ? 'Accès unique' : 'Tentatives libres'}</p>
-              <p>
-                {q.immediate ? 'Correction après chaque réponse' : 'Sans correction immédiate'} ·{' '}
-                {q.showScore ? 'Note en fin de QCM' : 'Note non affichée'}
-              </p>
-              <div className="line">
-                {!q.locked && (
-                  <button
-                    className="primary"
-                    disabled={start.isPending || review.isPending}
-                    onClick={() => start.mutate(q.id)}
-                  >
-                    {q.progress
-                      ? 'Reprendre'
-                      : q.completed
-                        ? 'Refaire le QCM'
-                        : 'Commencer le QCM chronométré'}
-                  </button>
-                )}
-                {q.completed && q.allowReview && (
-                  <button
-                    disabled={start.isPending || review.isPending}
-                    onClick={() => review.mutate(q.id)}
-                  >
-                    Voir le corrigé
-                  </button>
-                )}
+                <strong>{Math.round((100 * done) / quizzes.length)} %</strong>
               </div>
+              <progress aria-label="QCM terminés" value={done} max={quizzes.length} />
+              <select
+                aria-label="Filtrer par thème"
+                value={activeTheme}
+                onChange={(e) => filter(Number(e.target.value))}
+              >
+                <option value={-1}>Tous les thèmes</option>
+                {themes.map(([id, n]) => (
+                  <option key={id} value={id}>
+                    {n}
+                  </option>
+                ))}
+              </select>
             </section>
-          ))}
+          )}
+          {themes
+            .filter(([id]) => activeTheme === -1 || activeTheme === id)
+            .map(([id, name]) => (
+              <div key={id} className="theme">
+                <h2>{name}</h2>
+                {quizzes
+                  .filter((q) => (q.folder?.id ?? 0) === id)
+                  .map((q) => (
+                    <section key={q.id} className="compact">
+                      <div className="line">
+                        <h3>{q.title}</h3>
+                        <span className={q.completed && !q.progress ? 'badge live' : 'badge'}>
+                          {q.progress ? 'En pause' : q.completed ? 'Terminé' : 'À faire'}
+                        </span>
+                      </div>
+                      <div className="line">
+                        <div>
+                          {q.finishedAt && (
+                            <small>
+                              Réalisé le {new Date(q.finishedAt).toLocaleDateString('fr-FR')}
+                            </small>
+                          )}
+                          {q.score !== undefined && (
+                            <strong className="block">
+                              Note · {q.score} / {q.total}
+                            </strong>
+                          )}
+                          {q.progress && (
+                            <small className="block">
+                              Question {q.progress.position + 1} · {duration(q.progress.durationMs)}
+                            </small>
+                          )}
+                        </div>
+                        <div className="actions">
+                          {q.completed && q.allowReview && (
+                            <button disabled={review.isPending} onClick={() => review.mutate(q.id)}>
+                              Voir le corrigé
+                            </button>
+                          )}
+                          {!q.locked && (
+                            <button
+                              className="primary"
+                              disabled={review.isPending}
+                              onClick={() => choose(q.id)}
+                            >
+                              {q.progress ? 'Reprendre' : q.completed ? 'Refaire' : 'Ouvrir'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  ))}
+              </div>
+            ))}
         </>
       )}
     </main>
