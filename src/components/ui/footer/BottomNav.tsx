@@ -5,12 +5,14 @@ import {
     UsersIcon,
     PlusCircleIcon,
     ClipboardDocumentListIcon,
+    QuestionMarkCircleIcon,
 } from "@heroicons/react/24/solid";
 import {
     HomeIcon as HomeOutline,
     UsersIcon as UsersOutline,
     PlusCircleIcon as PlusCircleOutline,
     ClipboardDocumentListIcon as ClipboardOutline,
+    QuestionMarkCircleIcon as QuestionMarkCircleIconOutline
 } from "@heroicons/react/24/outline";
 
 const navItems = [
@@ -18,6 +20,7 @@ const navItems = [
     { to: "/forms", label: "Classes", Icon: UsersIcon, IconOutline: UsersOutline },
     { to: "/tests/new", label: "Créer", Icon: PlusCircleIcon, IconOutline: PlusCircleOutline },
     { to: "/tests", label: "Évaluations", Icon: ClipboardDocumentListIcon, IconOutline: ClipboardOutline },
+    { to: "/qcm", label: "Quiz", Icon: QuestionMarkCircleIcon, IconOutline: QuestionMarkCircleIconOutline }
 ];
 
 export default function BottomNav() {

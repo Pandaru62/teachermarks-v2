@@ -12,6 +12,7 @@ import {
     UsersIcon,
     ChevronRightIcon,
     LightBulbIcon,
+    QuestionMarkCircleIcon
 } from "@heroicons/react/24/solid";
 import SchoolClassCards from "../../components/ui/SchoolClassCards";
 
@@ -50,11 +51,16 @@ export default function HomeLoggedUser() {
                 </Typography>
             </div>
 
-            {currentUser.user?.role !== "ADMIN" && <Link to="/qcm" className="flex items-center justify-between bg-white rounded-2xl shadow-md p-5 text-xl font-semibold">
-                <span>Mes QCM</span><ChevronRightIcon className="w-5 h-5" />
+            {currentUser.user?.role !== "ADMIN" && <Link to="/qcm" className="flex items-center justify-between bg-white rounded-2xl shadow-md p-5 text-xl font-semibold text-gray-700">
+                <div className="flex items-center gap-2">
+                    <QuestionMarkCircleIcon className="w-5 h-5 text-test-400" />
+                    <Typography as="h2" className="text-xl font-semibold">
+                        Mes QCM
+                    </Typography>
+                </div>
+                <ChevronRightIcon className="w-5 h-5" />
             </Link>}
 
-            {currentUser.user?.role !== "ADMIN" && <Link className="font-semibold" to="/acces-eleves">Gérer les accès élèves →</Link>}
             {/* Mini cards classes */}
             <Card className="rounded-2xl shadow-md p-5">
                 <div className="flex items-center gap-2 mb-4">
@@ -122,37 +128,26 @@ export default function HomeLoggedUser() {
                         Aucune évaluation récente pour le moment.
                     </Typography>
                 )}
+                <div className="hidden lg:flex lg:flex-row gap-3 mt-2">
+                    <Link to="/tests" className="lg:w-1/2">
+                        <Button className="w-full h-[52px] flex items-center justify-center gap-2 rounded-xl custom-shadow bg-test-300 bg-opacity-80 text-black transition-transform hover:scale-[1.02]" size="md">
+                            <ClipboardDocumentListIcon className="w-4 h-4" />
+                            <Typography className="font-[Teachers] font-extrabold text-base">
+                                Toutes mes éval<span className="hidden lg:inline">uation</span>s
+                            </Typography>
+                        </Button>
+                    </Link>
+                    <Link to="/tests/new" className="lg:w-1/2">
+                        <Button className="w-full h-[52px] flex items-center justify-center gap-2 rounded-xl custom-shadow bg-test-400 bg-opacity-80 text-black transition-transform hover:scale-[1.02]" size="md">
+                            <PlusCircleIcon className="w-4 h-4" />
+                            <Typography className="font-[Teachers] font-extrabold text-base">
+                                Créer une éval<span className="hidden lg:inline">uation</span>
+                            </Typography>
+                        </Button>
+                    </Link>
+
+                </div>
             </Card>
-
-            {/* Actions rapides - visibles seulement sur desktop, mobile utilise la BottomNav */}
-            <div className="hidden lg:flex lg:flex-row gap-3">
-                <Link to="/forms" className="lg:w-1/3">
-                    <Button className="w-full h-[52px] flex items-center justify-center gap-2 rounded-xl custom-shadow bg-test-300 text-black transition-transform hover:scale-[1.02]" size="md">
-                        <UsersIcon className="w-4 h-4" />
-                        <Typography className="font-[Teachers] font-extrabold text-base">
-                            Mes classes
-                        </Typography>
-                    </Button>
-                </Link>
-
-                <Link to="/tests/new" className="lg:w-1/3">
-                    <Button className="w-full h-[52px] flex items-center justify-center gap-2 rounded-xl custom-shadow bg-test-400 bg-opacity-80 text-black transition-transform hover:scale-[1.02]" size="md">
-                        <PlusCircleIcon className="w-4 h-4" />
-                        <Typography className="font-[Teachers] font-extrabold text-base">
-                            Créer une éval<span className="hidden lg:inline">uation</span>
-                        </Typography>
-                    </Button>
-                </Link>
-
-                <Link to="/tests" className="lg:w-1/3">
-                    <Button className="w-full h-[52px] flex items-center justify-center gap-2 rounded-xl custom-shadow bg-test-300 bg-opacity-80 text-black transition-transform hover:scale-[1.02]" size="md">
-                        <ClipboardDocumentListIcon className="w-4 h-4" />
-                        <Typography className="font-[Teachers] font-extrabold text-base">
-                            Mes évaluations
-                        </Typography>
-                    </Button>
-                </Link>
-            </div>
         </div>
     );
 }

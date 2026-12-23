@@ -19,6 +19,7 @@ import {
   SquaresPlusIcon,
   DocumentPlusIcon,
   UserIcon,
+  QuestionMarkCircleIcon,
 } from "@heroicons/react/24/solid";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useStore } from "zustand";
@@ -164,6 +165,11 @@ const loggedNavListItems = [
     label: "Nouvelle évaluation",
     icon: DocumentPlusIcon,
     link: "/tests/new"
+  },
+  {
+    label: "Quiz",
+    icon: QuestionMarkCircleIcon,
+    link: "/qcm"
   }
 ];
 
