@@ -33,13 +33,12 @@ export default function StudentsAddPage() {
         mutationFn: createManyStudents,
         onSuccess: (students : StudentInterface[]) => {
             setAddedStudents(students);
-            // update query allStudents
-            queryClient.setQueryData(['students'], (oldStudents : StudentInterface[]) =>
-                oldStudents ? [...oldStudents, students] : []);
-        
-            // update query studentsByClass
-            queryClient.setQueryData(['classStudents', formId], (oldStudents : StudentInterface[]) =>
-                oldStudents ? [...oldStudents, students] : []);
+            for (const queryKey of [
+                ['students'], ['classStudents', formId], ['schoolClass', formId],
+                ['schoolClasses'], ['student-accounts'], ['quizzes'], ['dashboard']
+            ]) {
+                void queryClient.invalidateQueries({ queryKey });
+            }
 
             showToast("Les élèves ont été ajoutés", "success");
         },
@@ -95,14 +94,14 @@ export default function StudentsAddPage() {
         {schoolClass && (
             <Wrapper extraClass="flex flex-col gap-5">
                 <Card 
-                    className="mt-6 p-5 text-black flex justify-between items-center"
-                    style={{ backgroundColor: schoolClass.color }}
+                    className="mt-6 p-4 sm:p-5 text-black flex items-center bg-gray-50 border-t-8"
+                    style={{ borderTopColor: schoolClass.color }}
                 >
-                    <div className="flex gap-3 items-center mb-2">
-                        <BackButton />
-                        <h1 className="text-black">{schoolClass.name}</h1>
+                    <div className="grid w-full grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 mb-3">
+                        <BackButton extraClass="!w-11 !h-11" />
+                        <h1 className="text-center break-words">{schoolClass.name}</h1>
                     </div>
-                    <Typography as="p" className="text-xl font-semibold">Rajoutez les élèves de la {schoolClass.name} !</Typography>
+                    <Typography as="p" className="text-xl font-semibold">Ajouter des élèves</Typography>
                     <Stepper
                         activeStep={activeStep}
                         className="my-5"
@@ -124,7 +123,7 @@ export default function StudentsAddPage() {
                             />
                             <DefaultButton
                                 height={75}
-                                label="Continuer"
+                                label="Continuer" background="!bg-[#076a87]" extraClass="!text-white min-h-14"
                                 type="button"
                                 onClick={() => handleParseStudents()}
                             />
@@ -132,8 +131,8 @@ export default function StudentsAddPage() {
                     )}
 
                     {activeStep === 1 && (
-                        <div>
-                            <p className="mb-3 bg-white text-center rounded-xl w-max mx-auto px-3">{students.filter((s) => s.hidden === false).length} élève(s) vont être ajouté(s) à la classe</p>
+                        <div className="w-full max-w-xl">
+                            <p className="mb-3 bg-white text-center rounded-xl max-w-full mx-auto px-3">{students.filter((s) => s.hidden === false).length} élève(s) vont être ajouté(s) à la classe</p>
                             {students?.map((student, index) => {
                                 if (student.hidden) return null;
 
@@ -176,7 +175,7 @@ export default function StudentsAddPage() {
                             </Button>
                             <DefaultButton
                                 height={75}
-                                label="Continuer"
+                                label="Continuer" background="!bg-[#076a87]" extraClass="!text-white min-h-14"
                                 type="button"
                                 onClick={() => handleLastStep()}
                             />

@@ -179,7 +179,7 @@ type TeacherView = {
 };
 function Results({ teacher }: { teacher?: TeacherView }) {
   const [params, setParams] = useSearchParams();
-  const quiz = params.get('vue') === 'qcm';
+  const quiz = teacher ? params.get('vue') === 'qcm' : params.get('vue') !== 'evaluations';
   return (
     <>
       <div
@@ -193,7 +193,7 @@ function Results({ teacher }: { teacher?: TeacherView }) {
             <button
               key={name}
               aria-pressed={active}
-              onClick={() => setParams(i ? { vue: 'qcm' } : {}, { replace: true })}
+              onClick={() => setParams({ vue: i ? 'qcm' : 'evaluations' }, { replace: true })}
               className={
                 'flex-1 rounded-lg py-3 uppercase text-sm font-bold ' +
                 (active ? 'bg-[#076a87] text-white' : 'text-[#076a87] hover:bg-gray-100')

@@ -1,4 +1,4 @@
-import { Skeleton, ErrorNotice } from "./components/ui/RequestState";
+import { Skeleton, ErrorNotice } from './components/ui/RequestState';
 import { FolderIcon } from '@heroicons/react/24/solid';
 import { ChevronRightIcon } from '@heroicons/react/24/outline';
 import { FolderActions, FolderTile, type Folder } from './QuizFolders';
@@ -10,7 +10,7 @@ import {
   PlusIcon,
   ArchiveBoxIcon
 } from '@heroicons/react/24/outline';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useLayoutEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from './api/apiClient';
@@ -375,7 +375,11 @@ export function TeacherQuizzes() {
   });
 
   if (!data)
-    return <main className="quiz">{error ? <ErrorNotice error={error} retry={refetch} resource="les QCM" /> : <Skeleton />}</main>;
+    return (
+      <main className="quiz">
+        {error ? <ErrorNotice error={error} retry={refetch} resource="les QCM" /> : <Skeleton />}
+      </main>
+    );
   const folder = data.folders.find((f) => f.id === folderId);
   const matches = (q: Draft) =>
     status === 'en-ligne' ? q.published : status === 'hors-ligne' ? !q.published : true;
@@ -444,6 +448,9 @@ export function TeacherQuizzes() {
           </button>
         )}
       </div>
+      {folder && !folder.isArchived && (
+        <FolderAccess key={folder.id} id={folder.id} library={data} reload={reload} />
+      )}
       <div className="library-filter" role="group" aria-label="État de publication">
         {Object.entries({ tous: 'Tous', 'en-ligne': 'En ligne', 'hors-ligne': 'Hors ligne' }).map(
           ([key, text]) => (
@@ -632,6 +639,23 @@ type Feedback = {
   total?: number;
 };
 
+function AnswerStatus({
+  correct,
+  answer,
+  expected = []
+}: {
+  correct: boolean;
+  answer: string[];
+  expected?: string[];
+}) {
+  const partial = !correct && answer.some((value) => expected.includes(value));
+  return (
+    <span className={'badge ' + (correct ? 'live' : partial ? 'partial' : 'incorrect')}>
+      {correct ? 'Bonne réponse' : partial ? 'Réponse partielle' : 'Réponse incorrecte'}
+    </span>
+  );
+}
+
 function Attempt({ session, finish }: { session: Session; finish: () => void }) {
   const [position, next] = useState(session.position);
   const key = 'quiz-draft-' + session.id + '-' + position;
@@ -662,6 +686,13 @@ function Attempt({ session, finish }: { session: Session; finish: () => void }) 
     }
   });
   const result = submit.data;
+  const feedback = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [position, session.id]);
+  useLayoutEffect(() => {
+    if (result) feedback.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [result]);
   // Différer la pause pour ignorer le remontage immédiat de React StrictMode.
   const leaving = useRef<number>();
   useEffect(() => {
@@ -727,7 +758,10 @@ function Attempt({ session, finish }: { session: Session; finish: () => void }) 
       <section>
         <small>{q.points} pt(s)</small>
         <h2 className="whitespace-pre-wrap">{q.prompt}</h2>
-        <fieldset disabled={pause.isPending || submit.isPending || !!result} className="grid gap-3">
+        <fieldset
+          disabled={pause.isPending || submit.isPending || !!result}
+          className="grid min-w-0 grid-cols-1 gap-3"
+        >
           {q.kind === 'text' ? (
             <input
               aria-label="Votre réponse"
@@ -746,7 +780,7 @@ function Attempt({ session, finish }: { session: Session; finish: () => void }) 
                     checked={answer.includes(v)}
                     onChange={() => set(q.kind === 'boolean' ? [v] : toggle(answer, v))}
                   />
-                  {v}
+                  <span>{v}</span>
                 </label>
               ))}
             </>
@@ -762,35 +796,32 @@ function Attempt({ session, finish }: { session: Session; finish: () => void }) 
             Valider ma réponse
           </button>
         )}
-        {result?.correct !== undefined && (
-          <div role="status">
-            {result.correct ? (
-              <strong>Bonne réponse !</strong>
-            ) : (
+        {result && (
+          <div ref={feedback} className="quiz-feedback" role="status">
+            {result.correct !== undefined && (
               <>
-                <strong>Réponse incorrecte</strong>
-                <p>Réponse attendue — {result.expected?.join(' · ')}</p>
+                <AnswerStatus correct={result.correct} answer={answer} expected={result.expected} />
+                {!result.correct && <p>Réponse attendue — {result.expected?.join(' · ')}</p>}
               </>
+            )}
+            {result.done ? (
+              <>
+                <h2>QCM terminé</h2>
+                {result.score !== undefined && (
+                  <strong>
+                    Votre note — {result.score} / {result.total}
+                  </strong>
+                )}
+                <p>Vos réponses ont été enregistrées.</p>
+                <button onClick={finish}>Retour aux QCM</button>
+              </>
+            ) : (
+              <button className="primary" onClick={advance}>
+                Question suivante
+              </button>
             )}
           </div>
         )}
-        {result &&
-          (result.done ? (
-            <>
-              <h2>QCM terminé</h2>
-              {result.score !== undefined && (
-                <strong>
-                  Votre note — {result.score} / {result.total}
-                </strong>
-              )}
-              <p>Vos réponses ont été enregistrées.</p>
-              <button onClick={finish}>Retour aux QCM</button>
-            </>
-          ) : (
-            <button className="primary" onClick={advance}>
-              Question suivante
-            </button>
-          ))}
       </section>
     </>
   );
@@ -809,6 +840,9 @@ function Correction({
   close: () => void;
   history?: boolean;
 }) {
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
   return (
     <>
       <button onClick={close}>← Retour aux {history ? 'résultats' : 'quiz'}</button>
@@ -817,9 +851,7 @@ function Correction({
       {value.questions.map((q, i) => (
         <section key={i}>
           <div>
-            <span className={q.correct ? 'badge live' : 'badge'}>
-              {q.correct ? 'Bonne réponse' : 'Réponse incorrecte'}
-            </span>
+            <AnswerStatus {...q} />
           </div>
           <h2>
             {i + 1}. {q.prompt}
@@ -1048,7 +1080,8 @@ export function StudentQuizzes() {
             )}
             <h1>{current?.name ?? 'Mes quiz'}</h1>
           </div>
-          <ErrorNotice error={error} retry={refetch} resource="les quiz disponibles" /><ErrorNotice error={review.error} />
+          <ErrorNotice error={error} retry={refetch} resource="les quiz disponibles" />
+          <ErrorNotice error={review.error} />
           {!data && !error && <Skeleton layout="list" />}
           {data?.length === 0 && (
             <section>Aucun QCM disponible pour vos classes pour le moment.</section>
@@ -1162,7 +1195,8 @@ export function QuizHistory({ studentId }: { studentId?: number }) {
       ) : (
         <>
           <p>Tentatives terminées, de la plus récente à la plus ancienne.</p>
-          <ErrorNotice error={error} retry={refetch} resource="l’historique des quiz" /><ErrorNotice error={review.error} />
+          <ErrorNotice error={error} retry={refetch} resource="l'historique des quiz" />
+          <ErrorNotice error={review.error} />
           {isPending && <Skeleton layout="list" />}
           {data?.length === 0 && (
             <section>
@@ -1256,5 +1290,68 @@ export function StudentProfile() {
         </section>
       )}
     </main>
+  );
+}
+
+function FolderAccess({
+  id,
+  library,
+  reload
+}: {
+  id: number;
+  library: Library;
+  reload: () => Promise<void>;
+}) {
+  const [selected, select] = useState('');
+  const items = library.quizzes.filter((q) => q.folderId === id);
+  const missing = items.filter((q) => !q.classIds.includes(Number(selected))).length;
+  const access = useMutation({
+    mutationFn: async () =>
+      (
+        await api.post<{ added: number }>('quizzes/folders/' + id + '/access', {
+          classId: Number(selected)
+        })
+      ).data,
+    onSuccess: reload
+  });
+  if (!items.length || !library.classes.length) return null;
+  return (
+    <section className="compact">
+      <h2>Accès au dossier</h2>
+      <p>
+        La classe aura accès aux {items.length} QCM du dossier dès leur mise en ligne, quel que soit
+        le filtre.
+      </p>
+      <div className="line">
+        <select
+          aria-label="Classe à autoriser"
+          className="min-w-0 flex-1 basis-44"
+          value={selected}
+          disabled={access.isPending}
+          onChange={(e) => {
+            select(e.target.value);
+            access.reset();
+          }}
+        >
+          <option value="">Choisir une classe</option>
+          {library.classes.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        <button
+          className="primary"
+          disabled={!selected || !missing || access.isPending}
+          onClick={() => access.mutate()}
+        >
+          Autoriser tous les QCM
+        </button>
+      </div>
+      {selected && !missing && (
+        <p role="status">Cette classe est autorisée pour tous les QCM du dossier.</p>
+      )}
+      <ErrorNotice error={access.error} />
+    </section>
   );
 }

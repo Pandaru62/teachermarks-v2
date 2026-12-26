@@ -1,4 +1,4 @@
-import { Skeleton, ErrorNotice } from "./components/ui/RequestState";
+import { Skeleton, ErrorNotice } from './components/ui/RequestState';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -15,6 +15,20 @@ function Credentials({ student: s, reload }: { student: Student; reload: () => P
   const [editing, edit] = useState(false);
   const [login, setLogin] = useState(s.user?.login ?? '');
   const [password, setPassword] = useState('');
+  const suggest = useMutation({
+    mutationFn: async () =>
+      (
+        await api.post<{ login: string; password: string }>(
+          'student-accounts/' + s.id + '/suggestion'
+        )
+      ).data,
+    onSuccess: (values) => {
+      setLogin(values.login);
+      setPassword(values.password);
+      edit(true);
+    },
+    gcTime: 0
+  });
   const save = useMutation({
     mutationFn: () =>
       api.post('student-accounts/' + s.id, { login, password: password || undefined }),
@@ -33,16 +47,22 @@ function Credentials({ student: s, reload }: { student: Student; reload: () => P
         </div>
         {!editing && (
           <button
+            disabled={suggest.isPending}
             onClick={() => {
-              setLogin(s.user?.login ?? '');
               save.reset();
+              if (!s.user) {
+                suggest.mutate();
+                return;
+              }
+              setLogin(s.user.login);
               edit(true);
             }}
           >
-            {s.user ? 'Modifier les accès' : 'Créer un accès'}
+            {suggest.isPending ? 'Préparation…' : s.user ? 'Modifier les accès' : 'Créer un accès'}
           </button>
         )}
       </div>
+      <ErrorNotice error={suggest.error} />
       {editing ? (
         <form
           onSubmit={(e) => {
@@ -77,8 +97,10 @@ function Credentials({ student: s, reload }: { student: Student; reload: () => P
             />
           </label>
           <small>
-            8 caractères minimum. Transmettez les accès en privé. Le mot de passe ne sera plus
-            visible après enregistrement.
+            8 caractères minimum.{' '}
+            {!s.user && 'Proposition : nom.prenom, complété par des zéros si nécessaire. '}
+            Transmettez les accès en privé. Le mot de passe ne sera plus visible après
+            enregistrement.
           </small>
           <ErrorNotice error={save.error} />
           <div className="line">
@@ -87,6 +109,7 @@ function Credentials({ student: s, reload }: { student: Student; reload: () => P
               disabled={save.isPending}
               onClick={() => {
                 setPassword('');
+                suggest.reset();
                 edit(false);
               }}
             >

@@ -355,8 +355,42 @@
   color: #21364b;
   box-shadow: 0 4px 14px #172a430a;
 }
-.student-folder:hover, .student-folder:focus-visible {
+.student-folder:hover,
+.student-folder:focus-visible {
   border-color: #076a87;
   background: #f2f8fb;
 }
-.quiz .student-folder .line { margin-bottom: 0; }
+.quiz .student-folder .line {
+  margin-bottom: 0;
+}
+
+.quiz label.option:has(input) {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: start;
+  min-width: 0;
+}
+.quiz .option input {
+  margin-top: 2px;
+}
+.quiz .option span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.quiz .quiz-feedback {
+  display: grid;
+  gap: 12px;
+  scroll-margin-top: 96px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.quiz .quiz-feedback .badge {
+  justify-self: start;
+}
+.quiz .badge.incorrect {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.quiz .badge.partial {
+  background: #ffedd5;
+  color: #b45309;
+}
