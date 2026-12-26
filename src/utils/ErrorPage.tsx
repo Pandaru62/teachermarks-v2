@@ -5,7 +5,7 @@ export default function ErrorPage() {
     return(
         <>
             <h1>
-                Oups, une erreur s'est produite.
+                Cette page ne peut pas être affichée.
             </h1>
 
             <Button>

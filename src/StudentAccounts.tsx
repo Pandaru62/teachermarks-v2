@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "./components/ui/RequestState";
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -9,11 +10,6 @@ type Student = { id: number; firstName: string; lastName: string; user: { login:
 type Group = Named & { students: { student: Student }[] };
 
 const fullName = (s: Student) => s.firstName + ' ' + s.lastName;
-function ErrorNotice({ error }: { error: unknown }) {
-  const message = (error as { response?: { data?: { message?: string } } })?.response?.data
-    ?.message;
-  return error ? <p role="alert">{message || 'Connexion impossible. Réessayez.'}</p> : null;
-}
 
 function Credentials({ student: s, reload }: { student: Student; reload: () => Promise<void> }) {
   const [editing, edit] = useState(false);
@@ -127,7 +123,7 @@ export default function StudentAccounts() {
     <main className="quiz">
       <Link to="/forms">← Mes classes</Link>
       <h1>Accès élèves</h1>
-      <ErrorNotice error={error} />
+      <ErrorNotice error={error} retry={refetch} resource="les accès élèves" />
       {current ? (
         <>
           <section>
@@ -184,7 +180,7 @@ export default function StudentAccounts() {
       ) : data ? (
         <p>Aucune classe active.</p>
       ) : (
-        !error && 'Chargement…'
+        !error && <Skeleton layout="list" />
       )}
     </main>
   );

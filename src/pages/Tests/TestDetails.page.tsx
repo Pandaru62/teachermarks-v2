@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -19,11 +20,11 @@ export default function TestDetailsPage() {
     const navigate = useNavigate();
     const testId = Number(useParams().id);
 
-    const { test, testError, testLoading } = useTestQuery(testId);
+    const { test, testError, testRefetch, testLoading } = useTestQuery(testId);
 
     const {
         studentTests,
-        studentTestsError,
+        studentTestsError, studentTestsRefetch,
         studentTestsLoading,
         numAbsent,
         numUnmarked,
@@ -31,7 +32,7 @@ export default function TestDetailsPage() {
         average
     } = useStudentTestsByTestIdQuery(testId);
 
-    const { students } = useStudentsByClassQuery(
+    const { students, studentsError, studentsRefetch, studentsLoading } = useStudentsByClassQuery(
         test?.schoolClassId ?? 0
     );
 
@@ -107,13 +108,10 @@ export default function TestDetailsPage() {
     |--------------------------------------------------------------------------
     */
 
-    if (testLoading || studentTestsLoading) {
-        return <p>Chargement en cours</p>;
-    }
-
-    if (testError || studentTestsError) {
-        return <p>Une erreur est survenue</p>;
-    }
+    if (testError) return <ErrorNotice error={testError} retry={testRefetch} resource="l’évaluation" />;
+    if (studentTestsError) return <ErrorNotice error={studentTestsError} retry={studentTestsRefetch} resource="les résultats" />;
+    if (studentsError) return <ErrorNotice error={studentsError} retry={studentsRefetch} resource="les élèves" />;
+    if (testLoading || studentTestsLoading || studentsLoading) return <Skeleton layout="results" />;
 
 
     return (
@@ -207,7 +205,7 @@ export default function TestDetailsPage() {
 
                         ) : (
 
-                            <div>Erreur</div>
+                            <div role="alert">Sélectionnez un élève pour ouvrir sa fiche de notation.</div>
 
                         )}
 

@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import { Card, List } from "@material-tailwind/react";
 import BackButton from "../ui/backButton";
 import DefaultButton from "../ui/defaultButton";
@@ -26,7 +27,7 @@ export default function TestForm({ initialValues, editTestId, schoolClasses }: T
         selectedSkills,
         setSelectedSkills
     } = useTestForm({initialValues, editTestId});
-    const {skills, skillsError, skillsLoading} = useSkillsQuery();
+    const {skills, skillsError, skillsRefetch, skillsLoading} = useSkillsQuery();
     const queryClient = useQueryClient();
     const navigate = useNavigate();
 
@@ -188,8 +189,8 @@ export default function TestForm({ initialValues, editTestId, schoolClasses }: T
                             )}
 
                         </div>
-                        {skillsLoading && <p>Chargement des compétences en cours.</p>}
-                        {skillsError && <p className="text-red-600">Impossible de charger les compétences. Veuillez réactualiser</p>}
+                        {skillsLoading && <Skeleton layout="inline" />}
+                        <ErrorNotice error={skillsError} retry={skillsRefetch} resource="les compétences" />
                         {skills && (
                             <fieldset>
                                 <legend className="w-full text-xl font-semibold text-black text-center mb-1">Compétences</legend>

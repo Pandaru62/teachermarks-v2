@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import { QuizHistory } from '../../Quiz';
 import { useAuthStore } from '../../hooks/useAuthStore';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -38,7 +39,7 @@ export default function StudentDetailsPage() {
   const [params] = useSearchParams();
   const suffix = params.get('vue') === 'qcm' ? '?vue=qcm' : '';
   const studentId = Number(useParams().id);
-  const { student, studentError, studentLoading, studentReports } = useStudentQuery(studentId);
+  const { student, studentError, studentRefetch, studentLoading, studentReports } = useStudentQuery(studentId);
   const [classId, setClassId] = useState<number | null>(null);
   const { allTestsByClass } = useTestsByClassQuery(classId, { enabled: !!classId });
   const { students } = useStudentsByClassQuery(classId, { enabled: !!classId });
@@ -66,8 +67,8 @@ export default function StudentDetailsPage() {
 
   return (
     <Wrapper>
-      {studentLoading && <div>Chargement en cours.</div>}
-      {studentError && <div>Une erreur s'est produite.</div>}
+      {studentLoading && <Skeleton layout="results" />}
+      <ErrorNotice error={studentError} retry={studentRefetch} resource="la fiche de l’élève" />
       {student && (
         <>
           <Card className={`mt-6 py-5 bg-test-200 text-black flex p-5`}>
@@ -223,7 +224,7 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
   ]);
   const {
     studentTests,
-    studentTestsError,
+    studentTestsError, studentTestsRefetch,
     studentTestsLoading,
     average,
     uniqueSkills,
@@ -245,8 +246,8 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
     }
   };
 
-  if (studentTestsLoading) return <p>Chargement…</p>;
-  if (studentTestsError || !studentTests) return <p>Impossible de charger les évaluations.</p>;
+  if (studentTestsLoading) return <Skeleton layout="results" />;
+  if (studentTestsError || !studentTests) return <ErrorNotice error={studentTestsError ?? true} retry={studentTestsRefetch} resource="les résultats" />;
   const marks = average.filter((av) =>
     studentTests.some(
       (st) =>

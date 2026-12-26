@@ -7,7 +7,8 @@ export default function useDashboardQuery() {
     const {
         data: dashboard,
         isLoading: dashboardLoading,
-        isError: dashboardError,
+        error: dashboardError,
+        refetch: dashboardRefetch,
       } = useQuery<DashboardInterface>({
         queryKey: ["dashboard"],
         queryFn: () => getDashboardData(),
@@ -16,5 +17,5 @@ export default function useDashboardQuery() {
     return( 
         {dashboard,
         dashboardLoading,
-        dashboardError})
+        dashboardRefetch, dashboardError})
   }

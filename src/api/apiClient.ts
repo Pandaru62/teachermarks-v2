@@ -72,7 +72,8 @@ apiClient.interceptors.response.use(
       error.response?.status !== 401 ||
       !originalRequest ||
       originalRequest._retry ||
-      isRefreshRequest
+      isRefreshRequest ||
+      originalRequest.url?.includes("auth/signin")
     ) {
       return Promise.reject(error);
     }

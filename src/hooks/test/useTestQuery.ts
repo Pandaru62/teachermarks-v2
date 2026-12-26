@@ -7,7 +7,8 @@ export default function useTestQuery(id : number) {
     const {
         data: test,
         isLoading: testLoading,
-        isError: testError,
+        error: testError,
+        refetch: testRefetch,
       } = useQuery<TestInterface>({
         queryKey: ["test", id],
         queryFn: () => getTestById(id),
@@ -17,5 +18,5 @@ export default function useTestQuery(id : number) {
     return( 
         {test,
         testLoading,
-        testError})
+        testRefetch, testError})
   }

@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import { useNavigate, useParams } from "react-router-dom";
 import useStudentQuery from "../../hooks/student/useStudentQuery";
 import Wrapper from "../../components/ui/wrapper";
@@ -15,7 +16,7 @@ export default function StudentEditPage() {
 
     const navigate = useNavigate();
     const studentId = Number(useParams().id);
-    const {student, studentError,studentLoading} = useStudentQuery(studentId);
+    const {student, studentError, studentRefetch,studentLoading} = useStudentQuery(studentId);
 
     const queryClient = useQueryClient();
     const { showToast } = useToast();
@@ -37,8 +38,8 @@ export default function StudentEditPage() {
 
     return (
        <Wrapper>
-            {studentLoading && (<div>Chargement en cours.</div>)}
-            {studentError && (<div>Une erreur s'est produite.</div>)}
+            {studentLoading && (<Skeleton layout="form" />)}
+            <ErrorNotice error={studentError} retry={studentRefetch} resource="la fiche de l’élève" />
             {student && (
                 <Card className={`mt-6 py-5 bg-test-200 text-black flex p-5`}>
                     <div className="flex gap-5 justify-between">

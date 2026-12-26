@@ -19,7 +19,7 @@ export default function useGenerateStudentTestPdf() {
       showToast("Le PDF a été généré avec succès.", "success");
     },
     onError: async (error) => {
-      showToast(await getApiErrorMessage(error) || "Une erreur est survenue lors du téléchargement du PDF. Veuillez réessayer.", "error");
+      showToast(await getApiErrorMessage(error, "Téléchargement du PDF impossible. Réessayez dans quelques instants."), "error");
     }
   });
 
@@ -46,7 +46,7 @@ export function useGenerateGridStudentTestPdf() {
       showToast("Le PDF a été généré avec succès.", "success");
     },
     onError: async (error) => {
-      showToast(await getApiErrorMessage(error) || "Une erreur est survenue lors du téléchargement du PDF. Veuillez réessayer.", "error");
+      showToast(await getApiErrorMessage(error, "Téléchargement du PDF impossible. Réessayez dans quelques instants."), "error");
     }
   });
 

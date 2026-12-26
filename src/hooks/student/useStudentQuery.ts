@@ -7,7 +7,8 @@ export default function useStudentQuery(id : number) {
     const {
         data: student,
         isLoading: studentLoading,
-        isError: studentError,
+        error: studentError,
+        refetch: studentRefetch,
       } = useQuery({
         queryKey: ["student", id],
         queryFn: () => getStudentById(id),
@@ -26,7 +27,7 @@ export default function useStudentQuery(id : number) {
     return( 
       {student,
       studentLoading,
-      studentError,
+      studentRefetch, studentError,
       studentReports,
       studentReportsLoading,
       studentReportsError})

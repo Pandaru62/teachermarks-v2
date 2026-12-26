@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import { useParams } from "react-router-dom"
 import useSchoolClassQuery from "../../hooks/schoolClass/useSchoolClassQuery";
 import { Stepper, Step, Card, Typography, IconButton, Button } from "@material-tailwind/react";
@@ -19,7 +20,7 @@ export default function StudentsAddPage() {
     const formId = Number(useParams().id);
     const queryClient = useQueryClient();
 
-    const {schoolClass, schoolClassError, schoolClassLoading} = useSchoolClassQuery(formId);
+    const {schoolClass, schoolClassError, schoolClassRefetch, schoolClassLoading} = useSchoolClassQuery(formId);
     
     const [activeStep, setActiveStep] = useState<number>(0);
     const [studentsArea, setStudentsArea] = useState<string>("");
@@ -89,8 +90,8 @@ export default function StudentsAddPage() {
   
     return (
         <>
-        {schoolClassError && (<p>Erreur</p>)}
-        {schoolClassLoading && (<p>Chargement en cours...</p>)}
+        <ErrorNotice error={schoolClassError} retry={schoolClassRefetch} resource="la classe" />
+        {schoolClassLoading && (<Skeleton layout="form" />)}
         {schoolClass && (
             <Wrapper extraClass="flex flex-col gap-5">
                 <Card 

@@ -7,7 +7,8 @@ export default function useSkillQuery(id: number) {
     const {
         data: skill,
         isLoading: skillLoading,
-        isError: skillError,
+        error: skillError,
+        refetch: skillRefetch,
       } = useQuery<SkillInterface>({
         queryKey: ["skill", id],
         queryFn: () => getSkillById(id)
@@ -17,5 +18,5 @@ export default function useSkillQuery(id: number) {
     return( 
         {skill,
         skillLoading,
-        skillError})
+        skillRefetch, skillError})
   }

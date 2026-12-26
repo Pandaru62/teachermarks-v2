@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "./components/ui/RequestState";
 import { FolderIcon } from '@heroicons/react/24/solid';
 import { ChevronRightIcon } from '@heroicons/react/24/outline';
 import { FolderActions, FolderTile, type Folder } from './QuizFolders';
@@ -64,11 +65,6 @@ const toggle = <T,>(list: T[], v: T) =>
 const duration = (ms: number) =>
   Math.floor(ms / 60000) + ' min ' + String(Math.floor(ms / 1000) % 60).padStart(2, '0') + ' s';
 const fullName = (s: Student) => s.firstName + ' ' + s.lastName;
-function ErrorNotice({ error }: { error: unknown }) {
-  const message = (error as { response?: { data?: { message?: string } } })?.response?.data
-    ?.message;
-  return error ? <p role="alert">{message || 'Connexion impossible. Réessayez.'}</p> : null;
-}
 
 function Editor({
   initial,
@@ -379,7 +375,7 @@ export function TeacherQuizzes() {
   });
 
   if (!data)
-    return <main className="quiz">{error ? <ErrorNotice error={error} /> : 'Chargement…'}</main>;
+    return <main className="quiz">{error ? <ErrorNotice error={error} retry={refetch} resource="les QCM" /> : <Skeleton />}</main>;
   const folder = data.folders.find((f) => f.id === folderId);
   const matches = (q: Draft) =>
     status === 'en-ligne' ? q.published : status === 'hors-ligne' ? !q.published : true;
@@ -1052,8 +1048,8 @@ export function StudentQuizzes() {
             )}
             <h1>{current?.name ?? 'Mes quiz'}</h1>
           </div>
-          <ErrorNotice error={error || review.error} />
-          {!data && !error && <p>Chargement…</p>}
+          <ErrorNotice error={error} retry={refetch} resource="les quiz disponibles" /><ErrorNotice error={review.error} />
+          {!data && !error && <Skeleton layout="list" />}
           {data?.length === 0 && (
             <section>Aucun QCM disponible pour vos classes pour le moment.</section>
           )}
@@ -1146,7 +1142,7 @@ type PastAttempt = {
 
 export function QuizHistory({ studentId }: { studentId?: number }) {
   const id = useAuthStore((s) => s.user?.id);
-  const { data, error, isPending } = useQuery({
+  const { data, error, refetch, isPending } = useQuery({
     queryKey: ['results', id, studentId],
     queryFn: async () =>
       (
@@ -1166,8 +1162,8 @@ export function QuizHistory({ studentId }: { studentId?: number }) {
       ) : (
         <>
           <p>Tentatives terminées, de la plus récente à la plus ancienne.</p>
-          <ErrorNotice error={error || review.error} />
-          {isPending && <p>Chargement…</p>}
+          <ErrorNotice error={error} retry={refetch} resource="l’historique des quiz" /><ErrorNotice error={review.error} />
+          {isPending && <Skeleton layout="list" />}
           {data?.length === 0 && (
             <section>
               <p>Aucun quiz terminé pour le moment.</p>
@@ -1218,14 +1214,15 @@ export function StudentProfile() {
   const navigate = useNavigate();
   const [editing, edit] = useState(welcome);
   const [saved, success] = useState(false);
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ['student-profile', id],
     queryFn: async () => (await api.get<Profile>('student-accounts/me')).data
   });
   return (
     <main className="quiz">
       <h1>Mon profil</h1>
-      <ErrorNotice error={error} />
+      {!data && !error && <Skeleton layout="list" />}
+      <ErrorNotice error={error} retry={refetch} resource="le profil" />
       {data && (
         <section>
           <h2>

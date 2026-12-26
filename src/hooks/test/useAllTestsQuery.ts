@@ -7,7 +7,8 @@ export default function useAllTestsQuery() {
     const {
         data: allTests,
         isLoading: allTestsLoading,
-        isError: allTestsError,
+        error: allTestsError,
+        refetch: allTestsRefetch,
       } = useQuery<TestInterface[]>({
         queryKey: ["tests"],
         queryFn: () => getAllTests(),
@@ -17,5 +18,5 @@ export default function useAllTestsQuery() {
     return( 
         {allTests,
         allTestsLoading,
-        allTestsError})
+        allTestsRefetch, allTestsError})
   }

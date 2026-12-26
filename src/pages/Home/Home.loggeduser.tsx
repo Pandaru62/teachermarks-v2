@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import { Button, Card, Typography } from "@material-tailwind/react";
 import { Link } from "react-router-dom";
 import { useStore } from "zustand";
@@ -19,8 +20,10 @@ import SchoolClassCards from "../../components/ui/SchoolClassCards";
 export default function HomeLoggedUser() {
 
     const currentUser = useStore(useAuthStore);
-    const { dashboard } = useDashboardQuery();
+    const { dashboard, dashboardLoading, dashboardError, dashboardRefetch } = useDashboardQuery();
 
+    if (dashboardLoading) return <Skeleton layout="cards" />;
+    if (dashboardError) return <ErrorNotice error={dashboardError} retry={dashboardRefetch} resource="le tableau de bord" />;
     return (
         <div className="flex flex-col gap-6">
             {currentUser.user?.is_first_visit && <TutoAlert />}

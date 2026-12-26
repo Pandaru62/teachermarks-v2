@@ -8,7 +8,8 @@ export default function useStudentTestsByTestIdQuery(testId : number) {
     const {
         data: studentTests,
         isLoading: studentTestsLoading,
-        isError: studentTestsError,
+        error: studentTestsError,
+        refetch: studentTestsRefetch,
       } = useQuery<StudentTestInterface[]>({
         queryKey: ["studentTests", testId],
         queryFn: () => getAllStudentTestsByTestId(testId),
@@ -23,7 +24,7 @@ export default function useStudentTestsByTestIdQuery(testId : number) {
         {
           studentTests,
           studentTestsLoading,
-          studentTestsError,
+          studentTestsRefetch, studentTestsError,
           numAbsent,
           numUnmarked,
           numMarked,

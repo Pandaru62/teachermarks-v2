@@ -7,7 +7,8 @@ export default function useSchoolClassQuery(id: number) {
     const {
         data: schoolClass,
         isLoading: schoolClassLoading,
-        isError: schoolClassError,
+        error: schoolClassError,
+        refetch: schoolClassRefetch,
       } = useQuery<SchoolClassWithPupilsInterface>({
         queryKey: ["schoolClass", id],
         queryFn: () => getSchoolClassById(id),
@@ -17,5 +18,5 @@ export default function useSchoolClassQuery(id: number) {
     return( 
         {schoolClass,
         schoolClassLoading,
-        schoolClassError})
+        schoolClassRefetch, schoolClassError})
   }

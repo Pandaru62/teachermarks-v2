@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import {Link} from "react-router-dom";
 import Wrapper from "../../components/ui/wrapper";
 import useSchoolClassesQueries from "../../hooks/schoolClass/useSchoolClassesQueries";
@@ -7,7 +8,7 @@ import smilingPostit from "../../assets/smiling_postit.svg";
 
 export default function SchoolClassPage() {
 
-    const { schoolClasses, schoolClassesError, schoolClassesLoading } = useSchoolClassesQueries()
+    const { schoolClasses, schoolClassesError, schoolClassesRefetch, schoolClassesLoading } = useSchoolClassesQueries()
 
     return(
         <Wrapper extraClass="flex flex-col gap-5">
@@ -21,17 +22,17 @@ export default function SchoolClassPage() {
                     </Typography>
                 </div>
                 <Typography className="text-sm text-test-100/70">
-                    {schoolClasses && schoolClasses.length > 0 ? 
+                    {schoolClasses && (schoolClasses.length > 0 ?
                         "Vos élèves n'attendent plus que vous !" : 
-                        "Vous n'avez pas encore de classe en charge"
+                        "Vous n'avez pas encore de classe en charge")
                     }
                 </Typography>
             </div>
             <Link className="self-start rounded-xl bg-white px-5 py-3 shadow font-semibold" to="/acces-eleves">Gérer les comptes utilisateurs élèves →</Link>
 
             <div>
-                {schoolClassesError && (<p>Une erreur est survenue. Veuillez réessayer.</p>)}
-                {schoolClassesLoading && (<p>Chargement en cours.</p>)}
+                <ErrorNotice error={schoolClassesError} retry={schoolClassesRefetch} resource="les classes" />
+                {schoolClassesLoading && (<Skeleton layout="cards" />)}
                 {schoolClasses && (
                 <SchoolClassCards schoolClasses={schoolClasses || []} />
                 )}

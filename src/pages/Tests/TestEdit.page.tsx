@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import { useParams } from "react-router-dom";
 import TestForm from "../../components/forms/TestForm";
 import Wrapper from "../../components/ui/wrapper";
@@ -7,13 +8,14 @@ import useTestQuery from "../../hooks/test/useTestQuery";
 export default function TestEditPage() {
 
     const testId = Number(useParams().id);
-    const {test, testError, testLoading} = useTestQuery(testId);
-    const {schoolClasses} = useSchoolClassesQueries();
+    const {test, testError, testRefetch, testLoading} = useTestQuery(testId);
+    const {schoolClasses,schoolClassesLoading,schoolClassesError, schoolClassesRefetch} = useSchoolClassesQueries();
 
     return(
         <Wrapper>
-            {testError && <p>Une erreur est survenue. Veuillez réessayer.</p>}
-            {testLoading && <p>Chargement en cours.</p>}
+            <ErrorNotice error={testError} retry={testRefetch} resource="l’évaluation" />
+            {schoolClassesError && <ErrorNotice error={schoolClassesError} retry={schoolClassesRefetch} resource="les classes" />}
+            {(testLoading || schoolClassesLoading) && <Skeleton layout="form" />}
             {test && schoolClasses && (
                 <TestForm
                 initialValues={{

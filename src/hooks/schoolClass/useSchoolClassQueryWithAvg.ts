@@ -7,7 +7,8 @@ export default function useSchoolClassWithAvgQuery(id: number) {
     const {
         data: schoolClassWithAverages,
         isLoading: schoolClassLoading,
-        isError: schoolClassError,
+        error: schoolClassError,
+        refetch: schoolClassRefetch,
       } = useQuery<SchoolClassWithPupilsAndAveragesInterface>({
         queryKey: ["schoolClass", id],
         queryFn: () => getSchoolClassesWithPupilsAndAveragesById(id),
@@ -17,5 +18,5 @@ export default function useSchoolClassWithAvgQuery(id: number) {
     return( 
         {schoolClassWithAverages,
         schoolClassLoading,
-        schoolClassError})
+        schoolClassRefetch, schoolClassError})
   }

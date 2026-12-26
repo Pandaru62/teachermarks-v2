@@ -5,7 +5,8 @@ export default function useStudentsByClassQuery(classId: number | null, options 
   const {
     data: students,
     isLoading: studentsLoading,
-    isError: studentsError,
+    error: studentsError,
+        refetch: studentsRefetch,
   } = useQuery({
     queryKey: ["classStudents", classId],
     queryFn: () => getStudentsByClass(classId!),
@@ -13,5 +14,5 @@ export default function useStudentsByClassQuery(classId: number | null, options 
     ...options,
   });
 
-  return { students, studentsLoading, studentsError };
+  return { students, studentsLoading, studentsRefetch, studentsError };
 }

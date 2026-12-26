@@ -7,7 +7,8 @@ export default function useSchoolClassesQueries() {
   const {
     data: schoolClasses,
     isLoading: schoolClassesLoading,
-    isError: schoolClassesError,
+    error: schoolClassesError,
+        refetch: schoolClassesRefetch,
   } = useQuery<SchoolClassWithCountInterface[]>({
     queryKey: ["schoolClasses"],
     queryFn: () => getSchoolClasses(),
@@ -16,5 +17,5 @@ export default function useSchoolClassesQueries() {
   return( 
     {schoolClasses,
     schoolClassesLoading,
-    schoolClassesError})
+    schoolClassesRefetch, schoolClassesError})
 }

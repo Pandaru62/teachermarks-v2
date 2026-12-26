@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import { Link, useNavigate } from "react-router-dom";
 import useAllTestsQuery from "../../hooks/test/useAllTestsQuery"
 import { Button, Card, CardBody, Chip, Dialog, DialogBody, DialogFooter, DialogHeader, List, Menu, MenuHandler, MenuItem, MenuList, Typography } from "@material-tailwind/react";
@@ -18,7 +19,7 @@ import CheckBoxListItem from "../../components/ui/formInput/checkboxListItem";
 
 export default function TestsListPage() {
 
-    const {allTests, allTestsError, allTestsLoading} = useAllTestsQuery();
+    const {allTests, allTestsError, allTestsRefetch, allTestsLoading} = useAllTestsQuery();
     const queryClient = useQueryClient();
     const { showToast } = useToast();
     const [trimesterFilters, setTrimesterFilters] = useState<TrimesterEnum[]>([])
@@ -118,8 +119,8 @@ export default function TestsListPage() {
         setFilteredTests(filtered);
     }, [trimesterFilters, schoolClassFilters, testTagFilters, allTests]);
     
-    if (allTestsLoading) return <p>Chargement en cours ...</p>
-    if (allTestsError) return <p>Erreur. Veuillez réessayer</p>
+    if (allTestsLoading) return <Skeleton layout="list" />
+    if (allTestsError) return <ErrorNotice error={allTestsError} retry={allTestsRefetch} resource="les évaluations" />
 
     return(
         <>

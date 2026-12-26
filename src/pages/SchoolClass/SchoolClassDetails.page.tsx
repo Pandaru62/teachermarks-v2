@@ -1,3 +1,4 @@
+import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import { Card, IconButton, Typography } from "@material-tailwind/react";
 import Wrapper from "../../components/ui/wrapper";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -12,13 +13,13 @@ export default function SchoolClasseDetailsPage() {
     const navigate = useNavigate();
     const formId = useParams().id;
 
-    const {schoolClassWithAverages, schoolClassLoading, schoolClassError} = useSchoolClassWithAvgQuery(Number(formId));
-    const { schoolClasses, schoolClassesError, schoolClassesLoading } = useSchoolClassesQueries()
+    const {schoolClassWithAverages, schoolClassLoading, schoolClassError, schoolClassRefetch} = useSchoolClassWithAvgQuery(Number(formId));
+    const { schoolClasses, schoolClassesError, schoolClassesRefetch, schoolClassesLoading } = useSchoolClassesQueries()
 
     return(
         <>
-        {schoolClassLoading && (<div>Chargement en cours</div>)}
-        {schoolClassError && (<div>Une erreur s'est produite. Veuillez réessayer.</div>)}
+        {schoolClassLoading && (<Skeleton layout="results" />)}
+        <ErrorNotice error={schoolClassError} retry={schoolClassRefetch} resource="la classe" />
         {schoolClassWithAverages && (
             <Wrapper extraClass="flex flex-col gap-5">
                 <Card 
@@ -103,8 +104,8 @@ export default function SchoolClasseDetailsPage() {
                     </div>
                 </Card>
 
-                {schoolClassesError && (<p>Une erreur est survenue. Veuillez réessayer.</p>)}
-                {schoolClassesLoading && (<p>Chargement en cours.</p>)}
+                <ErrorNotice error={schoolClassesError} retry={schoolClassesRefetch} resource="les classes" />
+                {schoolClassesLoading && (<Skeleton layout="cards" />)}
                 {schoolClasses && (
                     <Card className="rounded-2xl shadow-md p-5">
                         <div className="flex items-center gap-2 mb-4">
