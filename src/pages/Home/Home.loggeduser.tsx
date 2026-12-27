@@ -5,7 +5,6 @@ import { useStore } from "zustand";
 import { useAuthStore } from "../../hooks/useAuthStore";
 import TutoAlert from "../../components/ui/tutoAlert";
 import smilingPostit from "../../assets/smiling_postit.svg";
-import LastNotifAlert from "../../components/ui/lastNotifAlert";
 import useDashboardQuery from "../../hooks/dashboard/useDashboardQuery";
 import {
     ClipboardDocumentListIcon,
@@ -27,7 +26,6 @@ export default function HomeLoggedUser() {
     return (
         <div className="flex flex-col gap-6">
             {currentUser.user?.is_first_visit && <TutoAlert />}
-            {currentUser.user?.lastNotif && <LastNotifAlert />}
 
             {/* Bannière compacte avec date */}
             <div className="flex flex-col sm:flex-row justify-between sm:items-center bg-test-100/10 border border-test-100/15 rounded-2xl px-5 py-4">

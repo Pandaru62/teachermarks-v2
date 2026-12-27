@@ -14,6 +14,7 @@ import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
  
 // lexical
 import {
+  $getRoot,
   $getNodeByKey,
   $getSelection,
   $isRangeSelection,
@@ -61,12 +62,13 @@ import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { $getNearestNodeOfType, mergeRegister } from "@lexical/utils";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
+import DOMPurify from "dompurify";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { $generateHtmlFromNodes } from "@lexical/html";
+import { $generateNodesFromDOM, $generateHtmlFromNodes } from "@lexical/html";
  
 const LowPriority = 1;
+const safeLink = (url: string) => /^(https?:\/\/|mailto:|\/(?!\/))/i.test(url);
  
 const supportedBlockTypes = new Set([
   "paragraph",
@@ -80,15 +82,15 @@ const supportedBlockTypes = new Set([
  
 const blockTypeToBlockName: Record<string, string> = {
   code: "Code",
-  h1: "Large Heading",
-  h2: "Small Heading",
+  h1: "Grand titre",
+  h2: "Sous-titre",
   h3: "Heading",
   h4: "Heading",
   h5: "Heading",
-  ol: "Numbered List",
+  ol: "Liste numérotée",
   paragraph: "Normal",
   quote: "Quote",
-  ul: "Bulleted List",
+  ul: "Liste à puces",
 };
  
 function Divider() {
@@ -98,7 +100,7 @@ function Divider() {
 function Placeholder() {
   return (
     <div className="pointer-events-none absolute left-2.5 top-4 inline-block select-none overflow-hidden text-base font-normal text-gray-400">
-      Type your text here
+      Décrivez la nouveauté…
     </div>
   );
 }
@@ -343,7 +345,7 @@ function BlockOptionsDropdownList({
             ></path>
           </svg>
         </ListItemPrefix>
-        Large Heading
+        Grand titre
       </ListItem>
       <ListItem
         selected={blockType === "h2"}
@@ -389,7 +391,7 @@ function BlockOptionsDropdownList({
             ></path>
           </svg>
         </ListItemPrefix>
-        Small Heading
+        Sous-titre
       </ListItem>
       <ListItem
         selected={blockType === "ul"}
@@ -516,7 +518,7 @@ function BlockOptionsDropdownList({
             ></path>
           </svg>
         </ListItemPrefix>
-        Numbered List
+        Liste numérotée
       </ListItem>
       <ListItem
         selected={blockType === "quote"}
@@ -715,7 +717,7 @@ function FloatingLinkEditor({ editor }: { editor: LexicalEditor }) {
             if (event.key === "Enter") {
               event.preventDefault();
               if (lastSelection !== null) {
-                if (linkUrl !== "") {
+                if (safeLink(linkUrl)) {
                   editor.dispatchCommand(TOGGLE_LINK_COMMAND, linkUrl);
                 }
                 setEditMode(false);
@@ -736,7 +738,7 @@ function FloatingLinkEditor({ editor }: { editor: LexicalEditor }) {
               as="a"
               variant="small"
               color="blue"
-              href={linkUrl}
+              href={safeLink(linkUrl) ? linkUrl : undefined}
               target="_blank"
               rel="noopener noreferrer"
               className="mr-8 block overflow-hidden text-ellipsis whitespace-nowrap font-normal no-underline hover:underline"
@@ -868,7 +870,7 @@ function ToolbarPlugin() {
  
   return (
     <div
-      className="m-1 flex items-center gap-0.5 rounded-lg bg-gray-100 p-1"
+      className="m-1 flex flex-wrap items-center gap-0.5 rounded-lg bg-gray-100 p-1"
       ref={toolbarRef}
     >
       {supportedBlockTypes.has(blockType) && (
@@ -879,7 +881,7 @@ function ToolbarPlugin() {
               setShowBlockOptionsDropDown(!showBlockOptionsDropDown)
             }
             className="flex items-center gap-1 font-medium capitalize"
-            aria-label="Formatting Options"
+            aria-label="Mise en forme"
           >
             {blockTypeToBlockName[blockType]}
             <svg
@@ -924,7 +926,7 @@ function ToolbarPlugin() {
             onClick={() => {
               editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold");
             }}
-            aria-label="Format Bold"
+            aria-label="Gras"
           >
             <svg
               strokeWidth="1.5"
@@ -946,7 +948,7 @@ function ToolbarPlugin() {
             onClick={() => {
               editor.dispatchCommand(FORMAT_TEXT_COMMAND, "italic");
             }}
-            aria-label="Format Italics"
+            aria-label="Italique"
           >
             <svg
               strokeWidth="1.5"
@@ -970,7 +972,7 @@ function ToolbarPlugin() {
             onClick={() => {
               editor.dispatchCommand(FORMAT_TEXT_COMMAND, "code");
             }}
-            aria-label="Insert Code"
+            aria-label="Code"
           >
             <svg
               strokeWidth="1.5"
@@ -1006,7 +1008,7 @@ function ToolbarPlugin() {
           <IconButton
             onClick={insertLink}
             variant={isLink ? "filled" : "text"}
-            aria-label="Insert Link"
+            aria-label="Lien"
           >
             <svg
               strokeWidth="1.5"
@@ -1057,7 +1059,7 @@ const editorConfig = {
   ],
 };
 
-export function TextEditorReact({ onChange }: { onChange: (html: string) => void }) {
+export function TextEditorReact({ onChange, initialHtml }: { initialHtml?: string; onChange: (html: string) => void }) {
   const handleChange = (editorState: EditorState, editor: LexicalEditor) => {
     editorState.read(() => {
       const html = $generateHtmlFromNodes(editor);
@@ -1066,22 +1068,25 @@ export function TextEditorReact({ onChange }: { onChange: (html: string) => void
   };
   
   return (
-    <LexicalComposer initialConfig={editorConfig}>
-      <div className="relative mx-auto overflow-hidden my-5 w-full max-w-xl rounded-xl border border-gray-300 bg-white text-left font-normal leading-5 text-gray-900">
+    <LexicalComposer initialConfig={{...editorConfig,editorState:initialHtml?(editor)=>{
+      const doc = new DOMParser().parseFromString(DOMPurify.sanitize(initialHtml), 'text/html');
+      $getRoot().clear().select();
+      $getSelection()?.insertNodes($generateNodesFromDOM(editor,doc));
+    }:undefined}}>
+      <div className="relative mx-auto my-2 w-full rounded-xl border border-gray-300 bg-white text-left font-normal leading-5 text-gray-900">
         <ToolbarPlugin />
         <div className="relative rounded-b-lg border-opacity-5 bg-white">
           <RichTextPlugin
             contentEditable={
-              <ContentEditable className="lexical min-h-[280px] resize-none px-2.5 py-4 text-base caret-gray-900 outline-none" />
+              <ContentEditable aria-label="Message" className="lexical min-h-[210px] resize-none px-2.5 py-4 text-base caret-gray-900 outline-none" />
             }
             placeholder={<Placeholder />}
             ErrorBoundary={LexicalErrorBoundary}
           />
 
           <OnChangePlugin onChange={handleChange}/>
-          <AutoFocusPlugin />
           <ListPlugin />
-          <LinkPlugin />
+          <LinkPlugin validateUrl={safeLink} />
         </div>
       </div>
     </LexicalComposer>

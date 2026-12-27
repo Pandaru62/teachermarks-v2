@@ -40,7 +40,12 @@ function App() {
       <Header />
       <ToastProvider>
         <MainContainer>
-          {user?.role === 'STUDENT' ? (
+          {user?.role === 'ADMIN' ? (
+            <Routes>
+              <Route path="/admin" element={<AdminAddNotifPage />} />
+              <Route path="*" element={<Navigate to="/admin" replace />} />
+            </Routes>
+          ) : user?.role === 'STUDENT' ? (
             <Routes key={user.id}>
               <Route path="/qcm" element={<StudentQuizzes />} />
               <Route path="/resultats" element={<StudentResults />} />
@@ -74,7 +79,7 @@ function App() {
                 <Route path="/profile" element={<ProfileDetailsPage />} />
                 <Route path="/profile/edit" element={<ProfileEditPage />} />
 
-                <Route path="/admin" element={<AdminAddNotifPage />} />
+                <Route path="/admin" element={<Navigate to="/" replace />} />
               </Route>
 
               <Route path="/" element={<HomePage />} />
@@ -86,7 +91,7 @@ function App() {
           <InstallApp />
         </MainContainer>
       </ToastProvider>
-      <BottomNav />
+      {user?.role !== 'ADMIN' && <BottomNav />}
     </>
   );
 }

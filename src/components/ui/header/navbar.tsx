@@ -1,3 +1,4 @@
+import NotificationBell from '../lastNotifAlert';
 import { studentNavigation } from '../studentNavigation';
 import React, { useEffect, useState } from 'react';
 import {
@@ -190,6 +191,21 @@ function NavList() {
   );
 }
 
+function AdminHeader() {
+  const { logout } = useLogout();
+  return (
+    <header className="student-bar">
+      <Link to="/admin">
+        <img src="/Logo_TeacherMarks/Teachermarks.svg" alt="Teachermarks" />
+      </Link>
+      <strong className="hidden sm:inline">Administration</strong>
+      <button onClick={logout} aria-label="Déconnexion">
+        <PowerIcon className="w-5" />
+        Déconnexion
+      </button>
+    </header>
+  );
+}
 function StudentHeader() {
   const { logout } = useLogout();
   return (
@@ -205,6 +221,7 @@ function StudentHeader() {
           </NavLink>
         ))}
       </nav>
+      <NotificationBell />
       <button onClick={logout} aria-label="Déconnexion" title="Déconnexion">
         <PowerIcon className="h-5 w-5" />
         <span className="hidden sm:inline">Déconnexion</span>
@@ -215,6 +232,7 @@ function StudentHeader() {
 export default function Header() {
   const user = useAuthStore((s) => s.user);
   const location = useLocation();
+  if (user?.role === 'ADMIN') return <AdminHeader />;
   if (user?.role === 'STUDENT') return <StudentHeader />;
   if (!user)
     return (
@@ -265,6 +283,7 @@ function TeacherHeader() {
         <div className="hidden lg:flex justify-center w-4/5">
           <NavList />
         </div>
+        <NotificationBell />
         <div className="ml-auto hidden lg:flex">
           <ProfileMenu />
         </div>
