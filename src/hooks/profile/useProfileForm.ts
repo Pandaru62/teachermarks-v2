@@ -30,7 +30,7 @@ export const useProfileForm = (initialValues : Omit<ProfileInterface, "userId">)
             school: values.school
           }, user.id);
         if(editedProfile) {
-          setUser(editedProfile)
+          setUser({ ...user, ...editedProfile })
           showToast("Profil modifié avec succès !", "success");
           void navigate("/");
         }

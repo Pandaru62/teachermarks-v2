@@ -1,3 +1,4 @@
+import { useCurrentTrimester } from '../../hooks/profile/useCurrentTrimester';
 import { Skeleton, ErrorNotice } from "../../components/ui/RequestState";
 import { QuizHistory } from '../../Quiz';
 import { useAuthStore } from '../../hooks/useAuthStore';
@@ -10,7 +11,6 @@ import {
   Typography,
   Button,
   Chip,
-  List,
   Select,
   Option,
   Drawer,
@@ -22,7 +22,8 @@ import { annualAverage, applyAverageSkillLevel, getRetainedBonuses } from '../..
 import SkillBubble, { skillColor } from '../../components/ui/skill/skillBubble';
 import { useEffect, useState } from 'react';
 import { SkillLevelEnum } from '../../interfaces/student-test.interface';
-import CheckBoxListItem from '../../components/ui/formInput/checkboxListItem';
+import DateOrder from '../../components/ui/DateOrder';
+import { byDate } from '../../utils/listOrder';
 import { TrimesterEnum } from '../../interfaces/test.interface';
 import ResultCharts from '../../components/ui/DiagramModal';
 import { PDFDownloadLink } from '@react-pdf/renderer';
@@ -217,7 +218,9 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
   };
   const studentReports = teacher?.studentReports;
   const studentId = teacher?.student.id;
-  const [period, setPeriod] = useState<TrimesterEnum | 'ANNUAL'>('ANNUAL');
+  const { currentTrimester, isLoading: loadingPeriod } = useCurrentTrimester();
+  const [period, setPeriod] = useState<TrimesterEnum | 'ANNUAL'>();
+  const [oldestFirst, setOldestFirst] = useState(false);
   const [trimesterFilters, setTrimesterFilters] = useState<TrimesterEnum[]>([
     TrimesterEnum.TR1,
     TrimesterEnum.TR2,
@@ -247,12 +250,12 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
     }
   };
 
-  if (studentTestsLoading) return <Skeleton layout="results" />;
+  if (studentTestsLoading || loadingPeriod) return <Skeleton layout="results" />;
   if (studentTestsError || !studentTests) return <ErrorNotice error={studentTestsError ?? true} retry={studentTestsRefetch} resource="les résultats" />;
   const periods = average.filter(av =>
-    av.trimester === 'ANNUAL' || av.trimester === TrimesterEnum.TR1 || Number.isFinite(av.average)
+    av.trimester === currentTrimester || av.trimester === 'ANNUAL' || av.trimester === TrimesterEnum.TR1 || Number.isFinite(av.average)
   );
-  const selected = periods.find(av => av.trimester === period) ?? periods[0];
+  const selected = periods.find(av => av.trimester === (period ?? currentTrimester ?? 'ANNUAL')) ?? periods[0];
   const periodSkills = uniqueSkills.map((skill, i) => ({
     ...skill,
     avg: selected.trimester === 'ANNUAL'
@@ -263,7 +266,7 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
   const retained = getRetainedBonuses(studentTests);
   const filteredTests = (teacher?.allTestsByClass ?? studentTests.map((st) => st.test)).filter(
     (t) => trimesterFilters.includes(t.trimester)
-  );
+  ).sort(byDate(oldestFirst));
   return (
     <>
       <Card className="mt-3 bg-test-200 text-black px-4 pb-5">
@@ -383,19 +386,19 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
       </Card>
 
       <Card className="mt-3 p-3 w-full min-w-0 text-black">
-        <div className="flex flex-col lg:flex-row">
-          <h3 className="flex items-center">Évaluations</h3>
-          <List className="flex-row flex-wrap !min-w-0 justify-center items-center [&>div]:w-auto">
-            {Object.values(TrimesterEnum).map((trimester) => (
-              <CheckBoxListItem
-                key={trimester}
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="mr-2">Évaluations</h3>
+          <div role="group" aria-label="Trimestres affichés" className="flex gap-1">
+            {Object.values(TrimesterEnum).map(trimester => (
+              <button type="button" key={trimester} aria-pressed={trimesterFilters.includes(trimester)}
                 onClick={() => handleTrimesterFilters(trimester)}
-                checked={trimesterFilters.includes(trimester)}
-                id={trimester}
-                label={trimester}
-              />
+                className={'min-h-10 rounded-lg px-2 text-sm font-bold ' +
+                  (trimesterFilters.includes(trimester) ? 'bg-[#076a87] text-white' : 'bg-gray-100 text-gray-700')}>
+                {trimester}
+              </button>
             ))}
-          </List>
+          </div>
+          <DateOrder oldestFirst={oldestFirst} onChange={setOldestFirst} />
           {teacher && (
             <Button onClick={handleReportDrawer} className="flex items-center gap-2 ms-auto mt-2">
               <svg
@@ -416,6 +419,7 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
           )}
         </div>
         <hr className="my-3" />
+        {!filteredTests.length && <p className="text-sm text-gray-700">Aucune évaluation pour cette sélection.</p>}
         {filteredTests.some(test => test.isBonus) && (
           <div className="mb-2 flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3 text-sm text-gray-900">
             <p>
@@ -449,6 +453,7 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
                     }
                   >
                     <td className="break-words md:py-2 md:pr-3">
+                      <time className="mb-1 block text-xs text-gray-700">{new Date(test.date).toLocaleDateString('fr-FR')}</time>
                       <Chip value={test.trimester} size="sm" className="inline me-2" />
                       <span className="whitespace-normal align-middle [overflow-wrap:anywhere]">
                         {test.name} {test.isBonus && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">Bonus</span>}
@@ -525,7 +530,7 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
           overlayProps={{ className: 'hidden' }}
           placement="top"
         >
-          <ReportModal reports={studentReports} student={teacher.student} />
+          <ReportModal currentTrimester={currentTrimester} reports={studentReports} student={teacher.student} />
         </Drawer>
       )}
     </>

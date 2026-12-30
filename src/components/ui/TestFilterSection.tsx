@@ -1,115 +1,77 @@
-import { List, Card, Accordion, AccordionHeader, AccordionBody } from "@material-tailwind/react"
-import { TrimesterEnum } from "../../interfaces/test.interface"
-import CheckBoxListItem from "./formInput/checkboxListItem"
-import useSchoolClassesQueries from "../../hooks/schoolClass/useSchoolClassesQueries"
-import useTestTags from "../../hooks/test/useTestTagsQuery"
-import { useState } from "react"
+import { useState } from 'react';
+import { AdjustmentsHorizontalIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import TestInterface, { TrimesterEnum } from '../../interfaces/test.interface';
+import { emptyFilters, type TestFilters } from '../../utils/listOrder';
+import DateOrder from './DateOrder';
 
-interface TestFilterSectionProps {
-    trimesterFilters : TrimesterEnum[],
-    setTrimesterFilters : React.Dispatch<React.SetStateAction<TrimesterEnum[]>>,
-    schoolClassFilters : string[],
-    setSchoolClassFilters : React.Dispatch<React.SetStateAction<string[]>>,
-    testTagFilters : string[],
-    setTestTagFilters : React.Dispatch<React.SetStateAction<string[]>>
+interface Props {
+  tests: TestInterface[];
+  count: number;
+  filters: TestFilters;
+  onChange: (filters: TestFilters) => void;
+  oldestFirst: boolean;
+  onOrder: (value: boolean) => void;
 }
 
-function Icon({open} : {open : boolean}) {
-    return (
-        <svg
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        fill="none"
-        viewBox="0 0 24 24"
-        strokeWidth={2}
-        stroke="currentColor"
-        className={`${open ? "rotate-180" : ""} h-5 w-5 transition-transform`}
-        >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-        </svg>
-    );
+function options(names: (string | undefined)[]) {
+  return [...new Set(names.filter((name): name is string => !!name))]
+    .sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
 }
 
-export default function TestFilterSection(props : TestFilterSectionProps) {
+export default function TestFilterSection({ tests, count, filters, onChange, oldestFirst, onOrder }: Props) {
+  const [open, setOpen] = useState(false);
+  const groups = [
+    ['terms', 'Trimestre', Object.values(TrimesterEnum)],
+    ['classes', 'Classe', options(tests.map(t => t.schoolclass?.name))],
+    ['tags', 'Tag', options(tests.map(t => t.testTag?.name))]
+  ] as const;
+  const active = groups.reduce((sum, [key]) => sum + filters[key].length, 0);
 
-    const [open, setOpen] = useState<boolean>(false);
-
-    const {schoolClassFilters, setSchoolClassFilters, setTrimesterFilters, trimesterFilters, testTagFilters, setTestTagFilters} = props;
-    
-    const {schoolClasses} = useSchoolClassesQueries();
-
-    const {testTags} = useTestTags();
-    
-    const handleTrimesterFilters = (trimester : TrimesterEnum) => {
-        if (trimesterFilters.includes(trimester)) {
-            setTrimesterFilters(trimesterFilters.filter((trimesterFilter) => trimesterFilter !== trimester))
-        } else {
-            setTrimesterFilters([...trimesterFilters, trimester])
-        }
-    }
-
-    const handleSchoolClassFilters = (schoolClass : string) => {
-        if (schoolClassFilters.includes(schoolClass)) {
-            setSchoolClassFilters(schoolClassFilters.filter((schoolClassFilter) => schoolClassFilter !== schoolClass))
-        } else {
-            setSchoolClassFilters([...schoolClassFilters, schoolClass])
-        }
-    }
-
-    const handleTestTagsFilters = (testTag : string) => {
-        if (testTagFilters.includes(testTag)) {
-            setTestTagFilters(testTagFilters.filter((tagFilter) => tagFilter !== testTag))
-        } else {
-            setTestTagFilters([...testTagFilters, testTag])
-        }
-    }
-
-    return (
-        <Card className="mx-3">
-            <Accordion open={open} icon={Icon({open})}>
-                <AccordionHeader  className="p-3" onClick={() => setOpen(!open)}>Filtres</AccordionHeader>
-                <AccordionBody className="flex flex-col md:flex-row gap-3 justify-center px-3 flex-wrap">
-                    <fieldset className="border-2 border-dashed rounded-xl">
-                        <legend className="ms-3">Trimestre</legend>
-                        <List className="flex-col">
-                        { Object.values(TrimesterEnum).map(trimester =>
-                            (<CheckBoxListItem 
-                                key={trimester}
-                                onClick={() => handleTrimesterFilters(trimester)}
-                                id={trimester}
-                                label={trimester}
-                                checked={trimesterFilters.includes(trimester)}
-                            />))}
-                        </List>
-                    </fieldset>
-                    <fieldset className="border-2 border-dashed rounded-xl">
-                        <legend className="ms-3">Classe</legend>
-                        <List className="flex-col">
-                        { schoolClasses?.map(schoolClass =>
-                            (<CheckBoxListItem 
-                                key={schoolClass.id}
-                                onClick={() => handleSchoolClassFilters(schoolClass.name)}
-                                id={schoolClass.name}
-                                label={schoolClass.name}
-                                checked={schoolClassFilters.includes(schoolClass.name)}
-                            />))}
-                        </List>
-                    </fieldset>
-                    <fieldset className="border-2 border-dashed rounded-xl">
-                        <legend className="ms-3">Tag</legend>
-                        <List className="flex-col">
-                        { testTags?.map(tag =>
-                            (<CheckBoxListItem 
-                                key={tag.id}
-                                onClick={() => handleTestTagsFilters(tag.name)}
-                                id={tag.name}
-                                label={tag.name}
-                                checked={testTagFilters.includes(tag.name)}
-                            />))}
-                        </List>
-                    </fieldset>
-                </AccordionBody>
-            </Accordion>
-        </Card>
-    )
+  return (
+    <section aria-label="Recherche et filtres" className="w-[96%] rounded-xl bg-white p-3 text-sm shadow-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex min-h-10 min-w-0 basis-full items-center gap-2 rounded-lg border border-gray-300 px-3 focus-within:border-[#076a87] sm:flex-1">
+          <MagnifyingGlassIcon className="h-5 w-5 shrink-0 text-gray-600" />
+          <input type="search" aria-label="Rechercher une évaluation" placeholder="Rechercher une évaluation"
+            className="w-full min-w-0 bg-transparent text-base outline-none"
+            value={filters.search} onChange={event => onChange({ ...filters, search: event.target.value })} />
+        </label>
+        <button type="button" aria-expanded={open} aria-controls="test-filters" onClick={() => setOpen(!open)}
+          className={'flex min-h-10 flex-auto items-center justify-center gap-1 rounded-lg px-2 font-semibold sm:flex-none ' +
+            (open || active ? 'bg-amber-300 text-black' : 'bg-gray-100 hover:bg-gray-200')}>
+          <AdjustmentsHorizontalIcon className="h-5 w-5" />
+          Filtres{active > 0 && ' (' + active + ')'}
+        </button>
+        <DateOrder oldestFirst={oldestFirst} onChange={onOrder} />
+      </div>
+      <div id="test-filters" hidden={!open}>
+        {groups.map(([key, title, values]) => values.length > 0 && (
+          <fieldset key={key} className="mt-3 min-w-0">
+            <legend className="mb-1 font-semibold">{title}</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {values.map(value => {
+                const selected = filters[key].includes(value);
+                return (
+                  <button type="button" key={value} aria-pressed={selected}
+                    onClick={() => onChange({ ...filters, [key]: selected
+                      ? filters[key].filter(item => item !== value) : [...filters[key], value] })}
+                    className={'max-w-full break-words rounded-full border px-3 py-1.5 ' +
+                      (selected ? 'border-[#076a87] bg-[#076a87] text-white' : 'border-gray-300 hover:bg-gray-100')}>
+                    {value}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-gray-700">
+        <span role="status">{count ? count + (count === 1 ? ' évaluation' : ' évaluations') : 'Aucune évaluation trouvée'}</span>
+        {(active > 0 || filters.search) && (
+          <button type="button" className="font-semibold text-[#076a87] hover:underline"
+            onClick={() => onChange(emptyFilters)}>Réinitialiser</button>
+        )}
+      </div>
+    </section>
+  );
 }

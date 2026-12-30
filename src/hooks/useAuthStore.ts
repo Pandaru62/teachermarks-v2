@@ -10,7 +10,7 @@ export type UserWithoutPassword = {
   lastname: string;
   school: string;
   is_first_visit: boolean;
-  current_trimester: TrimesterEnum;
+  current_trimester: TrimesterEnum | null;
 };
 
 type AuthStore = {

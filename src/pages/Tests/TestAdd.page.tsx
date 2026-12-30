@@ -3,20 +3,20 @@ import { Link } from 'react-router-dom';
 import TestForm from '../../components/forms/TestForm';
 import Wrapper from '../../components/ui/wrapper';
 import useSchoolClassesQueries from '../../hooks/schoolClass/useSchoolClassesQueries';
-import { useAuthStore } from '../../hooks/useAuthStore';
+import { useCurrentTrimester } from '../../hooks/profile/useCurrentTrimester';
 import { TrimesterEnum } from '../../interfaces/test.interface';
 
 export default function TestAddPage() {
   const today = new Date().toISOString().split('T')[0];
   const { schoolClasses, schoolClassesError, schoolClassesRefetch, schoolClassesLoading } =
     useSchoolClassesQueries();
-  const { user } = useAuthStore();
+  const { currentTrimester, isLoading } = useCurrentTrimester();
 
   return (
     <Wrapper>
       <ErrorNotice error={schoolClassesError} retry={schoolClassesRefetch} resource="les classes" />
-      {schoolClassesLoading && <Skeleton layout="form" />}
-      {schoolClasses &&
+      {(schoolClassesLoading || isLoading) && <Skeleton layout="form" />}
+      {!isLoading && schoolClasses &&
         (schoolClasses.length > 0 ? (
           <TestForm
             initialValues={{
@@ -26,7 +26,7 @@ export default function TestAddPage() {
               date: today,
               description: '',
               scale: 20,
-              trimester: user?.current_trimester ?? TrimesterEnum.TR1,
+              trimester: currentTrimester ?? TrimesterEnum.TR1,
               schoolClassIds: []
             }}
             schoolClasses={schoolClasses}

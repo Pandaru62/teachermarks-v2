@@ -1,65 +1,39 @@
-import { Button, Card, Dialog, DialogBody, DialogFooter, DialogHeader } from "@material-tailwind/react"
-import PreferencesForm from "../../components/forms/PreferencesForm"
-import { useState } from "react";
-import Wrapper from "../../components/ui/wrapper";
-import { useStore } from "zustand";
-import { useAuthStore } from "../../hooks/useAuthStore";
-import TopCard from "../../components/ui/topCard";
-import ProfileForm from "../../components/forms/ProfileForm";
+import { Dialog, DialogBody, DialogHeader } from '@material-tailwind/react';
+import { CalendarDaysIcon, PencilSquareIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { useState } from 'react';
+import PreferencesForm from '../../components/forms/PreferencesForm';
+import ProfileForm from '../../components/forms/ProfileForm';
+import { useAuthStore } from '../../hooks/useAuthStore';
+import ProfileLayout, { profileButton } from './ProfileLayout';
 
 export default function ProfileDetailsPage() {
+  const [editing, setEditing] = useState(false);
+  const user = useAuthStore(s => s.user);
+  const close = () => setEditing(false);
 
-    const[ProfileModalOpen, setProfileModalOpen] = useState<boolean>(false);
-    
-    const handleProfileModal = () => {
-        setProfileModalOpen(!ProfileModalOpen)
-    }
-
-    const currentUser = useStore(useAuthStore);
-    
-
-    return (
-    <Wrapper>
-        <TopCard
-            cardClass=""
-            title1 = "Mon profil"
-            title2= "Bienvenue"
-            paragraph="Ces renseignements n'apparaissent qu'à titre personnel afin de personnaliser votre expérience."
-        />
-
-        <div className="mt-3 flex flex-col lg:flex-row gap-5 items-center justify-center">
-            <Card className="p-3">
-                <ul>
-                    <li>Nom : {currentUser.user?.lastname}</li>
-                    <li>Prénom : {currentUser.user?.firstname}</li>
-                    <li>Adresse e-mail : {currentUser.user?.email}</li>
-                    <li>Établissement : {currentUser.user?.school}</li>
-                </ul>
-            </Card>
-            <Button onClick={handleProfileModal}>Modifier mon profil</Button>
-        </div>
-        <h2>Préférences</h2>
-        <PreferencesForm/>
-
-        <Dialog open={ProfileModalOpen} handler={handleProfileModal}>
-            <DialogHeader>Modifier mon profil</DialogHeader>
-            <DialogBody>
-                <ProfileForm user={currentUser.user}/>
-            </DialogBody>
-            <DialogFooter>
-                <Button
-                    variant="text"
-                    color="red"
-                    onClick={handleProfileModal}
-                    className="mr-1"
-                >
-                    <span>Annuler</span>
-                </Button>
-                {/* <Button variant="gradient" color="green" onClick={handleProfileModal}>
-                    <span>Confirm</span>
-                </Button> */}
-            </DialogFooter>
-        </Dialog>
-    </Wrapper>
-    )
+  return (
+    <ProfileLayout firstName={user?.firstname} lastName={user?.lastname}
+      details={[[ 'Adresse e-mail', user?.email ], [ 'Établissement', user?.school ]]}
+      action={
+        <button type="button" className={profileButton} onClick={() => setEditing(true)}>
+          <PencilSquareIcon className="h-5 w-5" /> Modifier mon profil
+        </button>
+      }>
+      <h2 className="flex items-center gap-2 !text-xl !font-bold">
+        <CalendarDaysIcon className="h-6 w-6 text-test-100" /> Trimestre actuel
+      </h2>
+      {user?.school ? <PreferencesForm /> : (
+        <p>Renseignez votre établissement dans « Modifier mon profil » pour choisir le trimestre actuel.</p>
+      )}
+      <Dialog open={editing} handler={close} size="sm" className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader className="justify-between gap-2">
+          Modifier mon profil
+          <button type="button" aria-label="Fermer" onClick={close} className="rounded-full p-2 hover:bg-gray-100">
+            <XMarkIcon className="h-6 w-6" />
+          </button>
+        </DialogHeader>
+        <DialogBody><ProfileForm user={user} /></DialogBody>
+      </Dialog>
+    </ProfileLayout>
+  );
 }

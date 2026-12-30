@@ -4,18 +4,19 @@ import StudentInterface from "../../interfaces/student.interface";
 import ReportForm from "../forms/ReportForm";
 import { TrimesterEnum } from "../../interfaces/test.interface";
 import { useState } from "react";
-import { useAuthStore } from "../../hooks/useAuthStore";
+
 
 interface ReportModalProps {
+  currentTrimester?: TrimesterEnum | null;
   reports : ReportInterface[];
   student : StudentInterface;
 }
 
 export default function DiagramModal(props : ReportModalProps) {
 
-    const {user} = useAuthStore();
+
     const {reports, student} = props;
-    const [selectedTrimester, setSelectedTrimester] = useState(user?.current_trimester ?? TrimesterEnum.TR1);
+    const [selectedTrimester, setSelectedTrimester] = useState(props.currentTrimester ?? TrimesterEnum.TR1);
     const trimesters = Object.values(TrimesterEnum).map((trimester) => ({
       label: trimester,
       value: trimester,

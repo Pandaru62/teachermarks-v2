@@ -4,8 +4,9 @@ import useAllTestsQuery from "../../hooks/test/useAllTestsQuery"
 import { Button, Card, CardBody, Chip, Dialog, DialogBody, DialogFooter, DialogHeader, List, Menu, MenuHandler, MenuItem, MenuList, Typography } from "@material-tailwind/react";
 import BackButton from "../../components/ui/backButton";
 import TestFilterSection from "../../components/ui/TestFilterSection";
-import TestInterface, { TrimesterEnum } from "../../interfaces/test.interface";
-import { useEffect, useState } from "react";
+import { byDate, emptyFilters, filterTests } from "../../utils/listOrder";
+import TestInterface from "../../interfaces/test.interface";
+import { useState } from "react";
 import { CalendarIcon, EllipsisVerticalIcon } from "@heroicons/react/24/solid";
 import DefaultIconButton from "../../components/ui/defaultIconButton";
 import TestTagChip from "../../components/ui/TestTagChip";
@@ -22,10 +23,9 @@ export default function TestsListPage() {
     const {allTests, allTestsError, allTestsRefetch, allTestsLoading} = useAllTestsQuery();
     const queryClient = useQueryClient();
     const { showToast } = useToast();
-    const [trimesterFilters, setTrimesterFilters] = useState<TrimesterEnum[]>([])
-    const [schoolClassFilters, setSchoolClassFilters] = useState<string[]>([])
-    const [testTagFilters, setTestTagFilters] = useState<string[]>([])
-    const [filteredTests, setFilteredTests] = useState<TestInterface[]>(allTests ?? [])
+    const [filters, setFilters] = useState(emptyFilters);
+    const [oldestFirst, setOldestFirst] = useState(false);
+    const filteredTests = filterTests(allTests ?? [], filters).sort(byDate(oldestFirst));
     const [duplicateModalOpen, setDuplicateModalOpen] = useState(false);
     const [testToDuplicateId, setTestToDuplicateId] = useState<number | null>(null);
     const [selectedClassIds, setSelectedClassIds] = useState<number[]>([]);
@@ -93,32 +93,6 @@ export default function TestsListPage() {
         });
     };
     
-    useEffect(() => {
-        if (!allTests) return;
-
-        let filtered = [...allTests];
-
-        if (trimesterFilters.length > 0) {
-            filtered = filtered.filter(test =>
-            trimesterFilters.includes(test.trimester)
-            );
-        }
-
-        if (schoolClassFilters.length > 0) {
-            filtered = filtered.filter(test =>
-            schoolClassFilters.includes(test.schoolclass?.name ?? "")
-            );
-        }
-
-        if (testTagFilters.length > 0) {
-            filtered = filtered.filter(test =>
-            testTagFilters.includes(test.testTag?.name ?? "")
-            );
-        }
-
-        setFilteredTests(filtered);
-    }, [trimesterFilters, schoolClassFilters, testTagFilters, allTests]);
-    
     if (allTestsLoading) return <Skeleton layout="list" />
     if (allTestsError) return <ErrorNotice error={allTestsError} retry={allTestsRefetch} resource="les évaluations" />
 
@@ -132,33 +106,14 @@ export default function TestsListPage() {
                 <h2 className="text-black mb-3 text-center">Mes évaluations</h2>
                 <DefaultIconButton onClick={() => {navigate("/tests/new")}} type="add"/>
             </div>
-            <div className="flex flex-col gap-5 w-[96%]">
-                <TestFilterSection
-                    schoolClassFilters={schoolClassFilters}
-                    setSchoolClassFilters={setSchoolClassFilters}
-                    setTrimesterFilters={setTrimesterFilters}
-                    trimesterFilters={trimesterFilters}
-                    testTagFilters={testTagFilters}
-                    setTestTagFilters={setTestTagFilters}
-                />
-                <div className="flex justify-center items-center text-center bg-white bg-opacity-60 rounded-xl">
-                    {filteredTests.length > 0 ? (
-                        <>
-                            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width={24} height={24} viewBox="0 0 24 24"><path fill="green" d="M16.972 6.251a2 2 0 0 0-2.72.777l-3.713 6.682l-2.125-2.125a2 2 0 1 0-2.828 2.828l4 4c.378.379.888.587 1.414.587l.277-.02a2 2 0 0 0 1.471-1.009l5-9a2 2 0 0 0-.776-2.72"></path></svg>
-                            <span>
-                                {filteredTests.length === 1 ? "1 évaluation correspond à vos critères." : filteredTests.length + " évaluations correspondent à vos critères."}
-                            </span>
-                        </>
-                    ): (
-                        <>
-                            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width={20} height={20} viewBox="0 0 20 20"><path fill="red" d="M14.348 14.849a1.2 1.2 0 0 1-1.697 0L10 11.819l-2.651 3.029a1.2 1.2 0 1 1-1.697-1.697l2.758-3.15l-2.759-3.152a1.2 1.2 0 1 1 1.697-1.697L10 8.183l2.651-3.031a1.2 1.2 0 1 1 1.697 1.697l-2.758 3.152l2.758 3.15a1.2 1.2 0 0 1 0 1.698"></path></svg>                            <span>
-                                Aucune évaluation n'a été trouvée.
-                            </span>
-                        </>
-                    )}
-                </div>
-            </div>
-        
+            <TestFilterSection
+                tests={allTests ?? []}
+                count={filteredTests.length}
+                filters={filters}
+                onChange={setFilters}
+                oldestFirst={oldestFirst}
+                onOrder={setOldestFirst}
+            />
             {filteredTests && (
             <ul className="mt-3 w-[96%]">
                 {filteredTests.map((test) => (

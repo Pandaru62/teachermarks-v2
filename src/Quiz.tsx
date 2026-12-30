@@ -1,3 +1,5 @@
+import ProfileLayout, { profileButton } from './pages/profile/ProfileLayout';
+import { useStudentProfile } from './hooks/profile/useStudentProfile';
 import { Skeleton, ErrorNotice } from './components/ui/RequestState';
 import { FolderIcon } from '@heroicons/react/24/solid';
 import { ChevronRightIcon } from '@heroicons/react/24/outline';
@@ -1240,35 +1242,23 @@ export function QuizHistory({ studentId }: { studentId?: number }) {
   );
 }
 
-type Profile = { firstName: string; lastName: string; login: string; classes: string[] };
 export function StudentProfile() {
-  const id = useAuthStore((s) => s.user?.id);
   const [params] = useSearchParams();
   const welcome = params.has('bienvenue');
   const navigate = useNavigate();
   const [editing, edit] = useState(welcome);
   const [saved, success] = useState(false);
-  const { data, error, refetch } = useQuery({
-    queryKey: ['student-profile', id],
-    queryFn: async () => (await api.get<Profile>('student-accounts/me')).data
-  });
+  const { data, error, refetch } = useStudentProfile();
+  if (error) return <ErrorNotice error={error} retry={refetch} resource="le profil" />;
+  if (!data) return <Skeleton layout="list" />;
   return (
-    <main className="quiz">
-      <h1>Mon profil</h1>
-      {!data && !error && <Skeleton layout="list" />}
-      <ErrorNotice error={error} retry={refetch} resource="le profil" />
-      {data && (
-        <section>
-          <h2>
-            {data.firstName} {data.lastName}
-          </h2>
-          <p>
-            Identifiant · <strong>{data.login}</strong>
-          </p>
-          <p>Classes · {data.classes.join(', ') || 'Aucune classe active'}</p>
-        </section>
-      )}
+    <ProfileLayout student firstName={data.firstName} lastName={data.lastName}
+      details={[[ 'Identifiant', data.login ], [ 'Classes', data.classes.join(', ') || 'Aucune classe active' ]]}
+      action={<Link className="flex items-center gap-1 font-bold text-test-100 hover:underline" to="/qcm">
+        Voir mes quiz <ChevronRightIcon className="h-4 w-4" />
+      </Link>}>
       {editing ? (
+        <div className="quiz !m-0 !p-0 [&_section]:!m-0 [&_section]:!border-0 [&_section]:!p-0 [&_section]:!shadow-none">
         <StudentPassword
           close={(ok) => {
             if (welcome && !ok) {
@@ -1280,16 +1270,18 @@ export function StudentProfile() {
             navigate('/profile', { replace: true });
           }}
         />
+        </div>
       ) : (
-        <section>
-          {saved && <p role="status">Ton mot de passe a été modifié.</p>}
-          <button onClick={() => edit(true)}>Modifier mon mot de passe</button>
-          <Link className="text-test-100 font-bold" to="/qcm">
-            Voir mes quiz →
-          </Link>
-        </section>
+        <>
+          <h2 className="flex items-center gap-2 !text-xl !font-bold">
+            <LockClosedIcon className="h-6 w-6 text-test-100" /> Mot de passe
+          </h2>
+          {saved ? <p role="status" className="text-green-800">Ton mot de passe a été modifié.</p>
+            : <p>Choisis un mot de passe personnel d’au moins 8 caractères et garde-le pour toi.</p>}
+          <button className={profileButton + ' mt-auto'} onClick={() => edit(true)}>Modifier mon mot de passe</button>
+        </>
       )}
-    </main>
+    </ProfileLayout>
   );
 }
 
