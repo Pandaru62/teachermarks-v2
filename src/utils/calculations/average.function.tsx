@@ -1,3 +1,4 @@
+import { averageOnTwenty, bonusAverage } from "./bonus-average";
 import StudentTestInterface, { SkillLevelEnum, StudentTestByStudentInterface } from "../../interfaces/student-test.interface";
 import { TrimesterEnum } from "../../interfaces/test.interface";
 
@@ -22,26 +23,16 @@ export function calculateStudentAverage(numbers : number[], totalScale : number)
 
 
 export function getStudentAverage(studentTests: StudentTestByStudentInterface[]): number {
-  // only count tests where student was present and marked
-  const validTests = studentTests.filter(
-    (st) => !st.isAbsent && !st.isUnmarked && st.mark != null
-  );
-
-  const marks = validTests.map(
-    (st) => st.mark * st.test.coefficient
-  );
-
-  const totalScale = validTests.reduce(
-    (acc, st) => acc + st.test.coefficient * st.test.scale,
-    0
-  );
-
-  return totalScale > 0 ? calculateStudentAverage(marks, totalScale) : 0;
+  return averageOnTwenty(studentTests) ?? Number.NaN;
 }
 
 export interface StudentAverageByTrimesterInterface {
   trimester: TrimesterEnum | "ANNUAL";
   average: number;
+}
+
+export function annualAverage(values: (number | undefined)[]) {
+  return calculateAverage(values.filter((v): v is number => Number.isFinite(v)));
 }
 
 export function getStudentAverageByTrimester(
@@ -58,7 +49,7 @@ export function getStudentAverageByTrimester(
     ...averages,
     {
       trimester: "ANNUAL",
-      average: getStudentAverage(studentTests),
+      average: annualAverage(averages.map(a => a.average)),
     },
   ];
 }
@@ -94,25 +85,20 @@ export function applyAverageSkillLevel(average : number) : SkillLevelEnum {
 
 }
 
-export function getAverageSkillById(studentTests : StudentTestInterface[] | StudentTestByStudentInterface[], skillId: number) : {average: number, level : SkillLevelEnum} {
+export function getAverageSkillById(studentTests : StudentTestInterface[] | StudentTestByStudentInterface[], skillId: number, retained?: Set<number>) : {average: number, level : SkillLevelEnum} {
     
-    // 1. get each result for given skill Id
-    const skillList : SkillLevelEnum[] = []
-    studentTests.filter(st => !st.isAbsent && !st.isUnmarked).forEach(st => st.studenttesthasskill.filter(entry => entry.skill.id === skillId).forEach(entry => skillList.push(entry.level)));
-    
-    // 2. only keep the LVL-* labeled skill levels and format into number
-    const skills : number[] = []
-    skillList.forEach(skill => skill !== SkillLevelEnum.ABS && skill !== SkillLevelEnum.NN && skills.push(Number(skill[3])));
-
-    // 3. calculate average
-    const average = calculateAverage(skills);
-
-    // 4. get bubble skill level
-    const level = applyAverageSkillLevel(average);
-    
+    const scores = studentTests.flatMap(st => {
+      if (st.isAbsent || st.isUnmarked) return [];
+      const bonus = "test" in st && st.test.isBonus;
+      return st.studenttesthasskill.flatMap(({ skill, level }) => {
+        if (skill.id !== skillId || level === SkillLevelEnum.ABS || level === SkillLevelEnum.NN) return [];
+        return [{ id: st.id, earned: Number(level.slice(3)), possible: 1, bonus }];
+      });
+    });
+    const average = bonusAverage(scores, retained) ?? Number.NaN;
     return {
-        average,
-        level
+      average,
+      level: Number.isFinite(average) ? applyAverageSkillLevel(average) : SkillLevelEnum.NN
     };
 }
 
@@ -130,70 +116,34 @@ export function getAverageBySkillByTrimester(
   studentTests: StudentTestByStudentInterface[],
   uniqueSkills: { id: number; name: string; abbr: string }[]
 ) : AverageBySkillByTrimesterInterface[] {
-  interface ResultInterface {
-    trimester: TrimesterEnum;
-    skills: {
-      id: number;
-      name: string;
-      result: number;
-    }[];
-  }
-
-  const results: ResultInterface[] = [];
-
-  const trimesters = Object.values(TrimesterEnum) as TrimesterEnum[];
-
-  for (const trimester of trimesters) {
-    const skills: {
-      id: number;
-      name: string;
-      result: number;
-    }[] = [];
-
-    const trimResults = studentTests.filter(
-      (st) =>
-        st.test.trimester === trimester &&
-        !st.isAbsent &&
-        !st.isUnmarked
-    );
-
-    for (const skill of uniqueSkills) {
-      const numericLevels: number[] = [];
-
-      for (const studentTest of trimResults) {
-        for (const sths of studentTest.studenttesthasskill) {
-          if (
-            sths.skill.id === skill.id &&
-            sths.level !== SkillLevelEnum.ABS &&
-            sths.level !== SkillLevelEnum.NN
-          ) {
-            // Get the numeric level from enum key (e.g., LVL2 → 2)
-            const levelString = sths.level.toString(); // "LVL2"
-            const numeric = Number.parseInt(levelString.replace("LVL", ""), 10);
-            if (!Number.isNaN(numeric)) {
-              numericLevels.push(numeric);
-            }
-          }
-        }
-      }
-
-      const average =
-        numericLevels.length > 0
-          ? numericLevels.reduce((a, b) => a + b, 0) / numericLevels.length
-          : Number.NaN;
-
-      skills.push({
-        id: skill.id,
-        name: skill.name,
-        result: Number.parseFloat(average.toFixed(2)), // optional: round to 2 decimals
-      });
-    }
-
-    results.push({
+  return Object.values(TrimesterEnum).map(trimester => {
+    const rows = studentTests.filter(st => st.test.trimester === trimester);
+    return {
       trimester,
-      skills,
-    });
-  }
+      skills: uniqueSkills.map(({ id, name }) => ({
+        id, name, result: getAverageSkillById(rows, id).average
+      }))
+    };
+  });
+}
 
-  return results;
+
+// Each result belongs to one trimester, so the sets can be shared across groups.
+export function getRetainedBonuses(rows: StudentTestByStudentInterface[]) {
+  const marks = new Set<number>();
+  const skills = new Map<number, Set<number>>();
+  const groups = Object.values(TrimesterEnum).map(period => rows.filter(row => row.test.trimester === period));
+
+  for (const group of groups) {
+    const bonuses = group.filter(row => row.test.isBonus);
+    if (!bonuses.length) continue;
+    averageOnTwenty(group, marks);
+    const ids = new Set(bonuses.flatMap(row => row.studenttesthasskill.map(entry => entry.skill.id)));
+    for (const id of ids) {
+      const retained = skills.get(id) ?? new Set<number>();
+      getAverageSkillById(group, id, retained);
+      skills.set(id, retained);
+    }
+  }
+  return { marks, skills };
 }

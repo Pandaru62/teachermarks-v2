@@ -21,6 +21,7 @@ export interface TestFormProps {
     schoolClassIds?: number[];
     scale: number;
     coefficient: number;
+    isBonus: boolean;
     skills?: Pick<SkillInterface, "id" | "name" | "abbreviation">[],
     testTagId?: number | null
   };
@@ -34,6 +35,12 @@ export const useTestForm = (props : TestFormProps) => {
   const navigate = useNavigate();
   const [selectedSkills, setSelectedSkills] = useState<Pick<SkillInterface, "id" | "name" | "abbreviation">[]>(initialValues.skills ?? []);
   const { showToast } = useToast();
+
+  const refreshResults = () => {
+    for (const key of ['studentTestsByStudentId', 'schoolClass', 'testsByClass', 'dashboard']) {
+      void queryClient.invalidateQueries({queryKey: [key]});
+    }
+  };
 
   const formik = useFormik({
     initialValues,
@@ -50,6 +57,7 @@ export const useTestForm = (props : TestFormProps) => {
             .required("Veuillez sélectionner au moins une classe"),
         }),
       scale: Yup.number().positive().required("Veuillez indiquer la note maximale possible"),
+      isBonus: Yup.boolean().required(),
       coefficient: Yup.number().positive().required("Veuillez indiquer un coefficient"),
       testTagId: Yup.number().nullable(),
     }),
@@ -74,6 +82,7 @@ export const useTestForm = (props : TestFormProps) => {
               editTestId
               );
               if(editedTest) {
+                refreshResults();
                 queryClient.setQueryData(['tests'], (oldTests : TestInterface[]) =>
                   oldTests ? oldTests.map((test) => test.id === editTestId ? editedTest : test) : []);
 
@@ -92,6 +101,7 @@ export const useTestForm = (props : TestFormProps) => {
               editTestId
               );
               if(editedTest) {
+                refreshResults();
                 queryClient.setQueryData(['tests'], (oldTests : TestInterface[]) =>
                   oldTests ? oldTests.map((test) => test.id === editTestId ? editedTest : test) : []);
 
@@ -113,10 +123,12 @@ export const useTestForm = (props : TestFormProps) => {
             trimester: values.trimester,
             scale: values.scale,
             coefficient: Number(values.coefficient),
+            isBonus: values.isBonus,
             skills: selectedSkills,
             testTagId: values.testTagId,
           });
         if (newTests.length > 0) {
+          refreshResults();
 
           queryClient.setQueryData(['tests'], (oldTests : TestInterface[]) =>
             oldTests ? [...oldTests, ...newTests] : newTests);

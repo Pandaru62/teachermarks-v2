@@ -39,6 +39,7 @@ export interface StudentTestByStudentInterface {
   comment?: string;
   test: {
     coefficient: number;
+    isBonus: boolean;
     date: string;
     description: string;
     name: string;

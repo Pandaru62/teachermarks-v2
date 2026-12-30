@@ -189,6 +189,14 @@ export default function TestForm({ initialValues, editTestId, schoolClasses }: T
                             )}
 
                         </div>
+                        <label className="flex items-start gap-3 rounded-xl bg-white p-4 text-left text-black cursor-pointer">
+                            <input type="checkbox" name="isBonus" className="mt-1 h-5 w-5 shrink-0 accent-[#076a87]"
+                                checked={formik.values.isBonus} onChange={formik.handleChange} />
+                            <span>
+                                <strong className="block text-[#076a87]">Note Bonus</strong>
+                                <span className="block text-sm">La note et chaque compétence comptent séparément, uniquement si elles améliorent une moyenne existante.</span>
+                            </span>
+                        </label>
                         {skillsLoading && <Skeleton layout="inline" />}
                         <ErrorNotice error={skillsError} retry={skillsRefetch} resource="les compétences" />
                         {skills && (

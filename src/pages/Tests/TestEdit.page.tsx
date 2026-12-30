@@ -21,6 +21,7 @@ export default function TestEditPage() {
                 initialValues={{
                     name: test.name,
                     coefficient: test.coefficient,
+                    isBonus: test.isBonus ?? false,
                     date: new Date(test.date).toISOString().split('T')[0],
                     description: test.description ?? "",
                     scale: test.scale,

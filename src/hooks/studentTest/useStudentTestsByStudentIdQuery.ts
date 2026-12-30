@@ -2,7 +2,7 @@ import { useAuthStore } from "../useAuthStore";
 import { useQuery } from "@tanstack/react-query";
 import { StudentTestByStudentInterface } from "../../interfaces/student-test.interface";
 import { getAllStudentTestsByStudentId } from "../../api/studenttest";
-import { getAverageBySkillByTrimester, getAverageSkillById, getStudentAverageByTrimester } from "../../utils/calculations/average.function";
+import { getAverageBySkillByTrimester, getStudentAverageByTrimester } from "../../utils/calculations/average.function";
 
 export default function useStudentTestsByStudentIdQuery(studentId? : number) {
     const userId = useAuthStore(s => s.user?.id);
@@ -27,8 +27,7 @@ export default function useStudentTestsByStudentIdQuery(studentId? : number) {
         { 
           id: skillEntry.skill.id, 
           name: skillEntry.skill.name, 
-          abbr: skillEntry.skill.abbreviation,
-          avg: getAverageSkillById(studentTests, skillEntry.skill.id).average }])
+          abbr: skillEntry.skill.abbreviation }])
     ).values()
   );
 

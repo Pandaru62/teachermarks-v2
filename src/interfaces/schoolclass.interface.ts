@@ -53,10 +53,10 @@ export interface SchoolClassWithPupilsAndAveragesInterface {
         firstName: string;
         lastName: string;
         results: {
-            annual: number;
-            TR1: number;
-            TR2: number;
-            TR3: number;
+            annual: number | null;
+            TR1: number | null;
+            TR2: number | null;
+            TR3: number | null;
         }
     }[]
 }

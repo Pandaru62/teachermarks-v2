@@ -83,10 +83,10 @@ export default function SchoolClasseDetailsPage() {
                                                             </Typography>
                                                         </Link>
                                                     </td>
-                                                    {Object.values(results).map((average) => (
-                                                        <td key={average} className={cellClasses}>
+                                                    {Object.entries(results).map(([period, average]) => (
+                                                        <td key={period} className={cellClasses}>
                                                             <Typography variant="small" color="blue-gray" className="font-normal">
-                                                                {average ? average.toFixed(2) : "X"}
+                                                                {average != null ? average.toFixed(2).replace(".", ",") : "—"}
                                                             </Typography>
                                                         </td>
                                                     ))}

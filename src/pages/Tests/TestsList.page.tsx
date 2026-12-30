@@ -169,6 +169,7 @@ export default function TestsListPage() {
                                     <div className="flex gap-1 flex-wrap">
                                         <Chip className="min-w-10" value={test.schoolclass?.name ?? "classe non définie"} style={{ backgroundColor: test.schoolclass?.color ?? 'white'}}/>
                                         <Chip value={test.trimester} />
+                                        {test.isBonus && <Chip color="amber" value="Bonus" />}
                                         <Chip 
                                         value={ new Date(test.date).toLocaleDateString()}
                                         icon={<CalendarIcon/>}

@@ -1,7 +1,7 @@
 import { Document, Page, Text, View, StyleSheet, Svg, Path } from '@react-pdf/renderer';
 import { SkillLevelEnum, StudentTestByStudentInterface } from '../../interfaces/student-test.interface';
 import StudentInterface from '../../interfaces/student.interface';
-import { getAverageBySkillByTrimester, getAverageSkillById, StudentAverageByTrimesterInterface } from '../../utils/calculations/average.function';
+import { getAverageBySkillByTrimester, annualAverage, getRetainedBonuses, StudentAverageByTrimesterInterface } from '../../utils/calculations/average.function';
 import ReportInterface from '../../interfaces/report.interface';
 
 interface StudentReportPdfProps {
@@ -96,6 +96,9 @@ function Trend({ current, previous, showDelta = false }: {
 }
 
 export default function StudentReportPdf({ tests, student, uniqueSkills, averages, reports }: StudentReportPdfProps) {
+  const retained = getRetainedBonuses(tests);
+  const bonusValue = (value: string, row: StudentTestByStudentInterface, ids?: Set<number>) =>
+    row.test.isBonus && !ids?.has(row.id) ? '(' + value + ')' : value;
   const skillByTrimester = getAverageBySkillByTrimester(tests, uniqueSkills);
   // Presence comes from actual assessments, not from a potentially zero-filled aggregate.
   const hasMark = (subset: typeof tests) => subset.some(t =>
@@ -115,7 +118,7 @@ export default function StudentReportPdf({ tests, student, uniqueSkills, average
       const result = skillByTrimester.find(x => x.trimester === tr)?.skills.find(x => x.id === skill.id)?.result;
       return hasSkill(tests.filter(t => t.test.trimester === tr), skill.id) && valid(result, 4) ? result : undefined;
     });
-    const avg = getAverageSkillById(tests, skill.id).average;
+    const avg = annualAverage(results);
     return { ...skill, results, annual: hasSkill(tests, skill.id) && valid(avg, 4) ? avg : undefined };
   });
   // Only elapsed trimesters are shown; holes inside the elapsed period remain visible.
@@ -162,7 +165,7 @@ export default function StudentReportPdf({ tests, student, uniqueSkills, average
               {active.map((tr, j) => <View key={tr} style={s.compactSkillCell}>
                 <View style={s.inline}>
                   {skill.results[j] !== undefined && <View style={[s.dot, { backgroundColor: skillColor(skill.results[j]!) }]} />}
-                  <Text>{format(skill.results[j], Number.isInteger(skill.results[j]) ? 0 : 2)}{skill.results[j] !== undefined ? '/4' : ''}</Text>
+                  <Text>{format(skill.results[j])}{skill.results[j] !== undefined ? '/4' : ''}</Text>
                   <Trend current={skill.results[j]} previous={skill.results[j - 1]} />
                 </View>
               </View>)}
@@ -177,6 +180,11 @@ export default function StudentReportPdf({ tests, student, uniqueSkills, average
           </View>}
         </View>
         <Text style={s.section} minPresenceAhead={65}>03 — DÉTAIL DES ÉVALUATIONS</Text>
+        {tests.some(t => t.test.isBonus) && (
+          <Text style={[s.muted, { marginBottom: 4 }]} minPresenceAhead={35}>
+            Les notes et niveaux de compétence entre parenthèses ne comptent pas dans la moyenne du trimestre.
+          </Text>
+        )}
         {/* A wrapping table container limits fixed header repetition to table pages. */}
         <View wrap>
           <View style={[s.row, s.head]} fixed wrap={false}>
@@ -188,14 +196,14 @@ export default function StudentReportPdf({ tests, student, uniqueSkills, average
           {[...tests].reverse().map((t, i) => <View key={t.id} style={i % 2 === 0 ? s.even : {}}>
             <View style={s.row} wrap={false}>
               <Text style={[s.cell, { width: 30 }]}>{t.test.trimester}</Text>
-              <Text style={[s.cell, s.left, { flex: 3 }]}>{t.test.name}</Text>
+              <Text style={[s.cell, s.left, { flex: 3 }]}>{t.test.name}{t.test.isBonus ? ' (bonus)' : ''}</Text>
               <Text style={[s.cell, { width: 47, fontWeight: 'bold' }]}>
-                {t.isAbsent ? 'ABS' : t.isUnmarked ? 'NN' : finite(t.mark) ? t.mark + '/' + t.test.scale : '—'}
+                {t.isAbsent ? 'ABS' : t.isUnmarked ? 'NN' : finite(t.mark) ? bonusValue(t.mark + '/' + t.test.scale, t, retained.marks) : '—'}
               </Text>
               {skills.map(k => {
                 const level = t.studenttesthasskill.find(x => x.skill.id === k.id)?.level;
                 return <View key={k.id} style={s.skillCell}>
-                  {!t.isAbsent && !t.isUnmarked && isAssessed(level) ? <View style={s.inline}><View style={[s.dot, { backgroundColor: getSkillColor(level!) }]}/><Text>{String(level).slice(3)}</Text></View> : <Text style={s.muted}>—</Text>}
+                  {!t.isAbsent && !t.isUnmarked && isAssessed(level) ? <View style={s.inline}><View style={[s.dot, { backgroundColor: getSkillColor(level!) }]}/><Text>{bonusValue(String(level).slice(3), t, retained.skills.get(k.id))}</Text></View> : <Text style={s.muted}>—</Text>}
                 </View>;
               })}
             </View>

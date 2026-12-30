@@ -22,6 +22,7 @@ export default function TestAddPage() {
             initialValues={{
               name: '',
               coefficient: 1,
+              isBonus: false,
               date: today,
               description: '',
               scale: 20,

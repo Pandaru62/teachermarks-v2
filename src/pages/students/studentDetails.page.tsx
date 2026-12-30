@@ -18,7 +18,7 @@ import {
 } from '@material-tailwind/react';
 import BackButton from '../../components/ui/backButton';
 import useStudentTestsByStudentIdQuery from '../../hooks/studentTest/useStudentTestsByStudentIdQuery';
-import { applyAverageSkillLevel } from '../../utils/calculations/average.function';
+import { annualAverage, applyAverageSkillLevel, getRetainedBonuses } from '../../utils/calculations/average.function';
 import SkillBubble, { skillColor } from '../../components/ui/skill/skillBubble';
 import { useEffect, useState } from 'react';
 import { SkillLevelEnum } from '../../interfaces/student-test.interface';
@@ -217,6 +217,7 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
   };
   const studentReports = teacher?.studentReports;
   const studentId = teacher?.student.id;
+  const [period, setPeriod] = useState<TrimesterEnum | 'ANNUAL'>('ANNUAL');
   const [trimesterFilters, setTrimesterFilters] = useState<TrimesterEnum[]>([
     TrimesterEnum.TR1,
     TrimesterEnum.TR2,
@@ -248,16 +249,18 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
 
   if (studentTestsLoading) return <Skeleton layout="results" />;
   if (studentTestsError || !studentTests) return <ErrorNotice error={studentTestsError ?? true} retry={studentTestsRefetch} resource="les résultats" />;
-  const marks = average.filter((av) =>
-    studentTests.some(
-      (st) =>
-        !st.isAbsent &&
-        !st.isUnmarked &&
-        st.mark != null &&
-        (av.trimester === 'ANNUAL' || st.test.trimester === av.trimester)
-    )
+  const periods = average.filter(av =>
+    av.trimester === 'ANNUAL' || av.trimester === TrimesterEnum.TR1 || Number.isFinite(av.average)
   );
+  const selected = periods.find(av => av.trimester === period) ?? periods[0];
+  const periodSkills = uniqueSkills.map((skill, i) => ({
+    ...skill,
+    avg: selected.trimester === 'ANNUAL'
+      ? annualAverage(averageSkills.map(term => term.skills[i].result))
+      : averageSkills.find(term => term.trimester === selected.trimester)!.skills[i].result
+  }));
   const skills = teacher?.skills ?? uniqueSkills;
+  const retained = getRetainedBonuses(studentTests);
   const filteredTests = (teacher?.allTestsByClass ?? studentTests.map((st) => st.test)).filter(
     (t) => trimesterFilters.includes(t.trimester)
   );
@@ -272,25 +275,27 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
               </Typography>
               <div>
                 <div className="flex flex-col justify-center">
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    {marks.map((av) => (
-                      <div
-                        key={av.trimester}
-                        className={
-                          'rounded-lg p-2 text-center ' +
-                          (av.trimester === 'ANNUAL' ? 'bg-[#076a87] text-white' : 'bg-gray-100')
-                        }
+                  <div role="group" aria-label="Période des résultats" className="mt-3 flex rounded-lg bg-gray-100 p-1">
+                    {periods.map(({ trimester }) => (
+                      <button
+                        type="button"
+                        key={trimester}
+                        aria-pressed={selected.trimester === trimester}
+                        onClick={() => setPeriod(trimester)}
+                        className={'flex-1 rounded-md py-2 text-sm font-bold ' +
+                          (selected.trimester === trimester ? 'bg-[#076a87] text-white shadow-sm' : 'text-gray-700')}
                       >
-                        <span className="block text-xs font-bold">
-                          {av.trimester === 'ANNUAL' ? 'Année' : av.trimester}
-                        </span>
-                        <strong>{av.average.toFixed(2).replace('.', ',')}</strong>{' '}
-                        <small>/ 20</small>
-                      </div>
+                        {trimester === 'ANNUAL' ? 'Annuel' : trimester}
+                      </button>
                     ))}
                   </div>
+                  <div aria-live="polite" className="mt-4 text-center text-[#076a87]">
+                    {Number.isFinite(selected.average) ? (
+                      <><strong className="text-3xl">{selected.average.toFixed(2).replace('.', ',')}</strong> / 20</>
+                    ) : 'Aucune moyenne disponible'}
+                  </div>
                   <ul className="mt-4 space-y-3">
-                    {uniqueSkills.map((sk) => {
+                    {periodSkills.map((sk) => {
                       const rated = Number.isFinite(sk.avg);
                       const level = rated ? applyAverageSkillLevel(sk.avg) : SkillLevelEnum.NN;
                       return (
@@ -301,7 +306,7 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
                               <span className="break-words min-w-0">{sk.name}</span>
                               <strong className="shrink-0">
                                 {rated
-                                  ? sk.avg.toFixed(1).replace('.', ',') + ' / 4'
+                                  ? sk.avg.toFixed(2).replace('.', ',') + ' / 4'
                                   : 'Non évalué'}
                               </strong>
                             </div>
@@ -367,7 +372,7 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
               <Typography as="h3" className="font-logo text-center tracking-wide">
                 Diagramme
               </Typography>
-              <ResultCharts skills={averageSkills} marks={marks} />
+              <ResultCharts skills={averageSkills} tests={studentTests} />
             </div>
           </div>
         ) : (
@@ -411,6 +416,14 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
           )}
         </div>
         <hr className="my-3" />
+        {filteredTests.some(test => test.isBonus) && (
+          <div className="mb-2 flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3 text-sm text-gray-900">
+            <p>
+              <strong>Bonus</strong> · Les notes entre parenthèses et les compétences estompées
+              ne comptent pas dans la moyenne du trimestre concerné.
+            </p>
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="block w-full text-left md:table md:table-auto">
             <thead className="hidden">
@@ -423,6 +436,9 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
             <tbody className="block divide-y divide-gray-200 md:table-row-group">
               {filteredTests.map((test) => {
                 const studentTest = studentTests.find((st) => st.test.id === test.id);
+                const bonus = studentTest?.test.isBonus && !studentTest.isAbsent && !studentTest.isUnmarked;
+                const bonusMark = bonus && studentTest.mark != null;
+                const excluded = bonusMark && !retained.marks.has(studentTest.id);
                 return (
                   <tr
                     key={test.id}
@@ -435,21 +451,26 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
                     <td className="break-words md:py-2 md:pr-3">
                       <Chip value={test.trimester} size="sm" className="inline me-2" />
                       <span className="whitespace-normal align-middle [overflow-wrap:anywhere]">
-                        {test.name}
+                        {test.name} {test.isBonus && <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">Bonus</span>}
                       </span>
                     </td>
                     <td className="md:px-2">
                       <div className="flex items-center justify-center gap-2">
-                        <span className="font-semibold">
+                        <span className={excluded ? 'whitespace-nowrap text-gray-600' : 'whitespace-nowrap font-semibold'}>
+                          {bonusMark && (
+                            <span className="sr-only">{excluded ? 'Note bonus non retenue ' : 'Note bonus retenue '}</span>
+                          )}
+                          {excluded && '('}
                           {studentTest?.isAbsent
                             ? 'Abs.'
                             : studentTest?.isUnmarked
                               ? 'Non noté'
                               : (studentTest?.mark ?? '—')}
+                          {studentTest?.mark != null && !studentTest.isAbsent && !studentTest.isUnmarked && (
+                            <span className="text-xs">/{test.scale}</span>
+                          )}
+                          {excluded && ')'}
                         </span>
-                        {studentTest?.mark != null &&
-                          !studentTest.isAbsent &&
-                          !studentTest.isUnmarked && <span className="text-xs">/{test.scale}</span>}
                         {/* COMMENT */}
                         {studentTest?.comment && (
                           <Tooltip content={studentTest.comment}>
@@ -470,8 +491,14 @@ function Evaluations({ teacher }: { teacher?: TeacherView }) {
                           const entry = studentTest?.studenttesthasskill.find(
                             (st) => st.skill.id === skill.id
                           );
+                          const bonusSkill = bonus && entry && entry.level !== SkillLevelEnum.NN && entry.level !== SkillLevelEnum.ABS;
+                          const ignored = bonusSkill && !retained.skills.get(skill.id)?.has(studentTest.id);
+                          const label = bonusSkill
+                            ? skill.name + ' · ' + entry.level.slice(3) + '/4 · ' + (ignored ? 'Bonus non retenu' : 'Bonus retenu')
+                            : skill.name;
                           return (
-                            <span key={skill.id} title={skill.name}>
+                            <span key={skill.id} title={label} role="img" aria-label={label}
+                              className={ignored ? 'opacity-40' : undefined}>
                               <SkillBubble
                                 bubbleSize={9}
                                 textSize="lg"
